@@ -1,6 +1,6 @@
 {
     "tien_goc": 10550000.0,
-    "tien_lai": 589750.0,
+    "tien_lai": 642500.0,
     "lich_su": [
         {
             "thoi_gian": "04/05/2026 23:35:48",
@@ -57,7 +57,14 @@
             "so_tien": 52750.0,
             "goc_hien_tai": 10550000.0,
             "lai_hien_tai": 589750.0
+        },
+        {
+            "thoi_gian": "04/11/2026 12:59:47",
+            "hanh_dong": "Hệ thống tự động cộng tiền lãi cho 1 tháng",
+            "so_tien": 52750.0,
+            "goc_hien_tai": 10550000.0,
+            "lai_hien_tai": 642500.0
         }
     ],
-    "thang_cap_nhat_cuoi": "2026-10"
+    "thang_cap_nhat_cuoi": "2026-11"
 }
