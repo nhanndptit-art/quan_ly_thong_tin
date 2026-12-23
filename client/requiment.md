@@ -1,79 +1,58 @@
-# Tài liệu Yêu cầu & Hướng dẫn Dự án — DebtTracker
+# Yêu cầu dự án — Quanly
 
-## 1. Thông tin phiên bản & nhánh phát triển
-- **Tên dự án:** DebtTracker (Theo dõi khoản nợ)
-- **Phiên bản hiện tại:** `v1.2`
-- **Nhánh Git:** `ver-1.2` (tách từ `main`)
-- **Chế độ hoạt động:** Read-Only (chỉ đọc dữ liệu từ `data_no.json`)
-- **Favicon:** `public/favicon.svg` (biểu tượng vòng tiến độ trả nợ và thanh sổ cái tài chính)
+## Mục tiêu
 
-## 2. Stack công nghệ & Thư viện bắt buộc
-| Thành phần | Phiên bản / Ghi chú |
-| --- | --- |
-| Runtime / Bundler | Vite `^8.2.1` |
-| UI Framework | React `^19.2.8` + React DOM `^19.2.8` |
-| Styling | Tailwind CSS `^4.3.3` (`@tailwindcss/vite`) |
-| Ngôn ngữ | TypeScript `^5.8.3` (strict mode, path alias `@/* -> ./src/*`) |
-| Liquid Glass UI | `src/components/liquid-glass/` (bản sao nguyên gốc, WebGL2) |
-| Behavior Primitives | `@ui-sdk/core@0.1.0-beta.13` & `@ui-sdk/react@0.1.0-beta.13` (giữ đúng version đồng bộ) |
-| Icon System | `@hugeicons/react` + `@hugeicons/core-free-icons` |
+Quanly là ứng dụng cá nhân để quản lý danh bạ và công nợ:
 
-## 3. Hợp đồng dữ liệu & Các file bất khả xâm phạm
-Tuyệt đối **không chỉnh sửa, di chuyển hoặc ghi đè** hai file sau trong mọi thay đổi frontend:
-1. `data_no.json` — Nguồn dữ liệu JSON gốc tại thư mục root (`tien_goc`, `tien_lai`, `lich_su`, `thang_cap_nhat_cuoi`).
-2. `other_code/quan_li_lai.py` — Script Python quản lý thuật toán tính lãi (`0.5%/tháng` trên gốc hiện tại) và cập nhật `data_no.json`.
+- Người khác nợ usr (`owed_to_user`).
+- Usr nợ người khác (`owed_by_user`).
+- Ghi nhận nhiều lần thanh toán, tự tính tiến độ, số dư còn lại và trạng thái hoàn thành.
+- Tổng kết ròng = tổng cần thu - tổng cần trả.
 
-> **Cơ chế nạp dữ liệu:** Frontend luôn fetch `./data_no.json?t=<timestamp>` để tránh cache trình duyệt. Plugin `copyDataJson` trong `vite.config.ts` tự động sao chép `data_no.json` vào `dist/data_no.json` khi build production mà không làm thay đổi file gốc.
+## Phạm vi client
 
-## 4. Kiến trúc & Tính năng chi tiết (v1.2)
+Client React + Vite nằm trong `client/`, deploy trên Vercel. UI phải tuân thủ `theme.md`, `ui-guidelines.md` và `motion-and-polish.md`. Component Liquid Glass lõi trong `src/components/liquid-glass/` không được viết lại.
 
-### 4.1. Thanh điều hướng trên cùng (`src/App.tsx`)
-- **Thương hiệu:** Hiển thị logo `favicon.svg`, tên `DebtTracker` và nhãn phiên bản `v1.2` (không gắn badge `Live`).
-- **Điều hướng chính (`GlassTabs`):** Chuyển đổi giữa 2 màn hình `Tổng quan` và `Lịch sử biến động` (kèm bộ đếm tổng số bản ghi).
-- **Cụm tác vụ (`40px` / `size="md"`, khoảng cách tối thiểu `8px`):**
-  - Nút **Làm mới** (`GlassButton`): Gọi lại `data_no.json` và hiển thị thông báo kết quả qua `GlassToaster`.
-  - Nút **Sáng / Tối** (`GlassButton`): Chuyển đổi giao diện Sáng (`light`) / Tối (`dark`) bằng hiệu ứng sóng `sweepPage` (`src/theme.ts`), lưu lựa chọn vào `localStorage` (`debttracker-theme`).
+Client bắt buộc:
 
-### 4.2. Trang Tổng quan (`src/components/OverviewPage.tsx`)
-- **Lọc mốc thời gian (`GlassDropdownMenu`):** Cho phép chọn xem số liệu tại `Hiện tại` hoặc tại bất kỳ mốc tháng nào có trong `lich_su` (`Tháng MM/YYYY`).
-- **Khu vực Bento Liquid Glass (`GlassStage` + `GlassCard` + `GlassCounter`):**
-  - **Thẻ chính:** Tổng nợ cần thanh toán, vòng tiến độ SVG + thanh tiến độ `% đã trả vào gốc`, số tiền đã giảm gốc và gốc ban đầu.
-  - **4 thẻ chỉ số:** `Tiền gốc còn lại`, `Tiền lãi cộng dồn`, `Đã thanh toán`, `Tỷ lệ lãi / gốc` (sử dụng icon Hugeicons và `GlassCounter` cuộn số).
-- **Thông số chi tiết & Giải thích (`Plain Panel` + `GlassAccordion`):**
-  - Bảng thông số phẳng: Kỳ cập nhật, Số lần biến động, Số lần thanh toán, Tổng lãi đã cộng trong sổ, Trạng thái (`Đã tất toán` / `Đang trả (>50%)` / `Đang theo dõi`).
-  - `GlassAccordion` (`variant="tiles"`): Giải thích cơ cấu khoản nợ và chế độ chỉ đọc.
+- Đăng nhập bằng email + mật khẩu.
+- Hiển thị tên usr hiện tại.
+- Dashboard: cần thu, cần trả, tổng kết ròng, số khoản nợ và khoản cần xử lý.
+- CRUD thêm danh bạ.
+- Thêm khoản nợ theo hai chiều, số tiền VND, hạn thanh toán và ghi chú.
+- Ghi nhận nhiều lần thanh toán và hiển thị thanh tiến độ.
+- Trang lịch sử thanh toán.
+- Xử lý loading, empty, error và success.
 
-### 4.3. Trang Lịch sử biến động (`src/components/HistoryPage.tsx`)
-- **Thanh lọc (`40px` / `size="md"`):**
-  - **`GlassDropdownMenu` lọc theo tháng:** Tự động trích xuất danh sách tháng từ `lich_su` (mới nhất trước) kèm số bản ghi mỗi tháng và dấu tick trạng thái đang chọn.
-  - **`GlassTabs` lọc loại biến động:** `Tất cả`, `Cộng lãi`, `Thanh toán`.
-  - **Nút đặt lại (`GlassButton`):** Hiện khi đang áp dụng bộ lọc để xóa nhanh về mặc định.
-- **Dải thống kê theo bộ lọc (`GlassStage` + `GlassCard` + `GlassCounter`):** Số bản ghi hiển thị, Tổng lãi cộng, Tổng đã thanh toán.
-- **Timeline sổ cái:** Hiển thị theo thứ tự mới nhất trước, gồm mốc thời gian, trục dọc mảnh, nhãn phân loại, tên hành động, số tiền biến động và số dư sau giao dịch (`Gốc sau`, `Lãi sau`, `Tổng sau`).
+## Phạm vi server
 
-### 4.4. Xử lý đầy đủ các trạng thái
-- **Loading:** Khung thông báo đang tải từ `data_no.json`.
-- **Error:** Khung báo lỗi nội tuyến nêu rõ nguyên nhân và cách khắc phục (mở qua web server, kiểm tra `data_no.json`).
-- **Empty (khi lọc):** Thông báo không có bản ghi khớp và nút `Xóa bộ lọc`.
+Server Hono chạy trên Cloudflare Workers, dữ liệu trong Cloudflare D1 (SQLite). Client không truy cập D1 trực tiếp.
 
-## 5. Lệnh vận hành & Kiểm thử
-- Chạy môi trường phát triển: `npm run dev`
-- Kiểm tra TypeScript & Build production: `npm run build` (`tsc --noEmit && vite build`)
-- Xem trước bản build: `npm run preview`
+API chính: `/api/auth/login`, `/api/me`, `/api/summary`, `/api/contacts`, `/api/debts`, `/api/debts/:id/payments`.
 
-## 6. Tài liệu liên quan
-- [theme.md](./theme.md) — Quy định bảng màu Sáng/Tối, typography và token giao diện.
-- [ui-guidelines.md](./ui-guidelines.md) — Quy tắc thiết kế UI, Liquid Glass và những lỗi cần tránh.
-- [motion-and-polish.md](./motion-and-polish.md) — Quy tắc chuyển động, easing, hiệu năng và kiểm duyệt trước khi phát hành.
+## Schema dữ liệu
 
-## 7. Kiến trúc client - server
+- `users`: tài khoản, email, password hash, tên hiển thị và thông tin hồ sơ.
+- `sessions`: session token hash và thời hạn.
+- `contacts`: danh bạ riêng của usr, không liên kết tài khoản usr khác.
+- `debts`: chiều khoản nợ, tiêu đề, số tiền, hạn, trạng thái và ghi chú.
+- `payments`: ledger nhiều lần thanh toán theo từng khoản nợ.
 
-Frontend hiện nằm trong thư mục `client/` và được deploy trên Vercel. Backend nằm trong `../server/`, dùng Hono trên Cloudflare Workers và truy cập SQLite thông qua Cloudflare D1.
+Tiền lưu bằng `INTEGER` theo VND; thời gian dùng ISO 8601 UTC; SQL luôn dùng bind parameters.
 
-- [docs/architecture.md](./docs/architecture.md) — Ranh giới module và luồng request.
-- [docs/coding-standards.md](./docs/coding-standards.md) — Quy chuẩn viết file TypeScript/React/Hono.
-- [docs/api-contract.md](./docs/api-contract.md) — Hợp đồng request/response API.
-- [docs/sqlite-d1-rules.md](./docs/sqlite-d1-rules.md) — Quy chuẩn schema, migration và query SQLite/D1.
-- [docs/deployment.md](./docs/deployment.md) — Quy trình deploy Vercel + Workers + D1.
+## Legacy cần bảo toàn
 
-Lệnh frontend vẫn chạy trong `client/`: `npm run dev`, `npm run build`, `npm run preview`. Lệnh backend chạy trong `server/`: `npm run dev`, `npm run typecheck`, `npm run db:migrate:local`, `npm run deploy`.
+- `other_code/quan_li_lai.py` không được xóa.
+- `other_code/data_no.json` được giữ để đối chiếu dữ liệu cũ, không dùng làm nguồn vận hành chính.
+
+## Seed kiểm thử
+
+Migration `0003_seed_test1.sql` tạo usr `test1` (`test1@example.com` / `Test1234!` chỉ dành cho local) với 4 danh bạ, 4 khoản nợ và dữ liệu thanh toán mẫu.
+
+## Kiểm tra trước khi triển khai
+
+- `client`: `npm run build` pass.
+- `server`: `npm run typecheck` pass.
+- Chạy migration local trước migration remote.
+- Kiểm tra login, thêm contact, thêm debt, payment partial và settled.
+- Không commit `database_id` thật, secret hoặc password production.

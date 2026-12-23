@@ -1,168 +1,50 @@
-import {
-  Clock01Icon,
-  LayoutGridIcon,
-  Moon02Icon,
-  RotateCcwIcon,
-  Sun02Icon,
-} from '@hugeicons/core-free-icons'
+import { Add01Icon, ArrowDown02Icon, CheckmarkCircle02Icon, Logout01Icon, Moon02Icon, PlusSignIcon, Search01Icon, Sun02Icon, UserGroupIcon, Wallet01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useCallback, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 
-import { HistoryPage } from '@/components/HistoryPage'
-import { OverviewPage } from '@/components/OverviewPage'
-import { GlassButton, GlassTabs, setGlassTempo } from '@/components/liquid-glass'
+import { api, formatMoney } from '@/api'
+import { GlassStage } from '@/components/GlassStage'
+import { GlassButton, GlassCard, GlassTabs, setGlassTempo } from '@/components/liquid-glass'
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { useTheme, warmTheme } from '@/theme'
-import type { DebtData } from '@/types'
-
-type PageKey = 'overview' | 'history'
+import type { Contact, Debt, DebtDirection, HistoryItem, Summary, User } from '@/types'
 
 setGlassTempo('quick')
 
-export default function App() {
-  const [page, setPage] = useState<PageKey>('overview')
-  const [data, setData] = useState<DebtData | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [theme, setTheme] = useTheme()
+type Page = 'dashboard' | 'contacts' | 'debts' | 'history'
+type Modal = 'contact' | 'debt' | 'payment' | null
+const inputClass = 'mt-1 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]'
+const emptySummary: Summary = { receivable: 0, payable: 0, debt_count: 0, settled_count: 0 }
 
-  const loadData = useCallback(async (notify = false) => {
-    const url = `./data_no.json?t=${Date.now()}`
-    try {
-      const res = await fetch(url)
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status} – không tìm thấy data_no.json`)
-      }
-      const json: DebtData = await res.json()
-      setData(json)
-      setError(null)
-      if (notify) {
-        toast.success('Đã cập nhật dữ liệu mới nhất', {
-          description: `Kỳ ${json.thang_cap_nhat_cuoi} · ${json.lich_su.length} bản ghi`,
-        })
-      }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      console.error('[DebtTracker]', err)
-      setError(message)
-      if (notify) {
-        toast.error('Không thể làm mới dữ liệu', { description: message })
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadData(false)
-  }, [loadData])
-
-  const statusText = error
-    ? 'Lỗi tải dữ liệu'
-    : data
-      ? (() => {
-          const [y, m] = data.thang_cap_nhat_cuoi.split('-')
-          return `Cập nhật ${m}/${y}`
-        })()
-      : 'Đang tải…'
-
-  const nextTheme = theme === 'dark' ? 'light' : 'dark'
-
-  return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
-      {/* Minimalist Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-page)]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
-          {/* Brand: DebtTracker v1.2 (Live badge removed) */}
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/favicon.svg"
-              alt=""
-              className="size-8 rounded-lg shadow-xs"
-            />
-            <div className="flex items-baseline gap-2">
-              <span className="text-[15px] font-semibold tracking-[-0.01em]">DebtTracker</span>
-              <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-muted)]">
-                v1.2
-              </span>
-            </div>
-          </div>
-
-          {/* Center Navigation: GlassTabs */}
-          <div className="order-3 flex w-full justify-center md:order-2 md:w-auto">
-            <GlassTabs
-              aria-label="Điều hướng chính"
-              size="md"
-              value={page}
-              onValueChange={setPage}
-              options={[
-                {
-                  value: 'overview',
-                  label: 'Tổng quan',
-                  icon: <HugeiconsIcon icon={LayoutGridIcon} />,
-                },
-                {
-                  value: 'history',
-                  label: (
-                    <span className="inline-flex items-center gap-1.5">
-                      <span>Lịch sử biến động</span>
-                      <span className="rounded-full bg-[var(--accent)] px-1.5 py-px font-mono text-[10px] font-semibold text-white">
-                        {data ? data.lich_su.length : '—'}
-                      </span>
-                    </span>
-                  ),
-                  icon: <HugeiconsIcon icon={Clock01Icon} />,
-                },
-              ]}
-            />
-          </div>
-
-          {/* Right Controls: 40px row (md), 8px gap */}
-          <div className="order-2 flex items-center gap-2 md:order-3">
-            <GlassButton
-              size="md"
-              icon={<HugeiconsIcon icon={RotateCcwIcon} />}
-              iconPosition="start"
-              onClick={() => loadData(true)}
-            >
-              <span className="hidden sm:inline">Làm mới</span>
-            </GlassButton>
-
-            <GlassButton
-              size="md"
-              aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-              icon={<HugeiconsIcon icon={theme === 'dark' ? Sun02Icon : Moon02Icon} />}
-              iconPosition="start"
-              onPointerEnter={warmTheme}
-              onFocus={warmTheme}
-              onClick={(event) => setTheme(nextTheme, event.currentTarget)}
-            >
-              <span className="hidden sm:inline">{theme === 'dark' ? 'Sáng' : 'Tối'}</span>
-            </GlassButton>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-8 sm:py-9">
-        {page === 'overview' ? (
-          <OverviewPage data={data} error={error} />
-        ) : (
-          <HistoryPage data={data} error={error} />
-        )}
-      </main>
-
-      {/* Minimalist Read-Only Footer */}
-      <footer className="border-t border-[var(--border-hairline)] py-4">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-[var(--text-muted)] sm:px-8">
-          <span className="font-mono">DebtTracker v1.2 · Chế độ chỉ đọc</span>
-          <span className="font-mono">{statusText}</span>
-        </div>
-      </footer>
-
-      <GlassToaster
-        side="bottom"
-        align="end"
-        title="Thông báo"
-        labels={{ less: 'Thu gọn', clear: 'Xóa hết' }}
-      />
-    </div>
-  )
+function Login({ onLogin }: { onLogin: (user: User) => void }) {
+  const [email, setEmail] = useState('test1@example.com'); const [password, setPassword] = useState('Test1234!'); const [busy, setBusy] = useState(false)
+  const submit = async (event: FormEvent) => { event.preventDefault(); setBusy(true); try { onLogin((await api.login(email, password)).user) } catch (error) { toast.error('Đăng nhập thất bại', { description: error instanceof Error ? error.message : 'Vui lòng thử lại' }) } finally { setBusy(false) } }
+  return <main className="flex min-h-dvh items-center justify-center bg-[var(--bg-page)] px-4"><GlassCard blur={4} className="w-full max-w-md rounded-3xl p-7"><p className="font-semibold text-[var(--accent)]">Quanly</p><h1 className="mt-2 text-3xl font-semibold">Quản lý công nợ</h1><p className="mt-2 text-sm text-[var(--text-secondary)]">Theo dõi người nợ bạn và các khoản bạn cần trả.</p><form className="mt-7 space-y-4" onSubmit={submit}><label className="block text-sm">Email<input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label className="block text-sm">Mật khẩu<input className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label><GlassButton type="submit" className="w-full justify-center" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</GlassButton></form><p className="mt-5 text-center text-xs text-[var(--text-muted)]">Local seed: test1@example.com / Test1234!</p><GlassToaster title="Thông báo" /></GlassCard></main>
 }
+
+function ModalShell({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) { return <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 p-4 sm:items-center"><div className="w-full max-w-lg rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-2xl"><div className="flex justify-between"><h2 className="text-lg font-semibold">{title}</h2><button className="text-sm text-[var(--text-muted)]" onClick={onClose}>Đóng</button></div><div className="mt-5">{children}</div></div></div> }
+
+function App() {
+  const [user, setUser] = useState<User | null>(null); const [page, setPage] = useState<Page>('dashboard'); const [theme, setTheme] = useTheme(); const [summary, setSummary] = useState(emptySummary); const [contacts, setContacts] = useState<Contact[]>([]); const [debts, setDebts] = useState<Debt[]>([]); const [history, setHistory] = useState<HistoryItem[]>([]); const [modal, setModal] = useState<Modal>(null); const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null); const [query, setQuery] = useState(''); const [loading, setLoading] = useState(true)
+  const refresh = useCallback(async () => { const [nextSummary, nextContacts, nextDebts, nextHistory] = await Promise.all([api.summary(), api.contacts(), api.debts(), api.history()]); setSummary(nextSummary); setContacts(nextContacts); setDebts(nextDebts); setHistory(nextHistory) }, [])
+  useEffect(() => { api.me().then((nextUser) => { setUser(nextUser); return refresh() }).catch(() => setUser(null)).finally(() => setLoading(false)) }, [refresh])
+  const reload = async () => { try { await refresh(); toast.success('Đã cập nhật dữ liệu') } catch (error) { toast.error('Không thể tải dữ liệu', { description: error instanceof Error ? error.message : 'Lỗi máy chủ' }) } }
+  const filteredDebts = useMemo(() => { const source = page === 'history' ? history.map((item) => ({ id: item.id, contact_id: '', contact_name: item.contact_name, direction: item.direction, title: `Thanh toán · ${item.title}`, amount: item.amount, paid_amount: item.amount, remaining_amount: 0, progress_percent: 100, due_date: item.paid_at.slice(0, 10), status: 'settled' as const, note: item.note })) : debts; return source.filter((debt) => `${debt.contact_name} ${debt.title}`.toLowerCase().includes(query.toLowerCase())) }, [debts, history, page, query]); const historyCount = history.length; void historyCount; const nextTheme = theme === 'dark' ? 'light' : 'dark'
+  if (loading) return <div className="flex min-h-dvh items-center justify-center bg-[var(--bg-page)] text-sm text-[var(--text-muted)]">Đang tải tài khoản…</div>
+  if (!user) return <Login onLogin={(nextUser) => { setUser(nextUser); void refresh() }} />
+  const createContact = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); await api.createContact({ name: String(form.get('name')), phone: String(form.get('phone') || ''), email: String(form.get('email') || ''), note: String(form.get('note') || '') }); setModal(null); await reload() }
+  const createDebt = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); await api.createDebt({ contact_id: String(form.get('contact_id')), direction: String(form.get('direction')) as DebtDirection, title: String(form.get('title')), amount: Number(form.get('amount')), due_date: String(form.get('due_date') || ''), note: String(form.get('note') || '') }); setModal(null); await reload() }
+  const completeDebt = async (debt: Debt) => { await api.updateDebt(debt.id, { status: 'settled' }); await reload() }; void completeDebt
+  const addPayment = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!selectedDebt) return; const form = new FormData(event.currentTarget); await api.addPayment(selectedDebt.id, { amount: Number(form.get('amount')), paid_at: String(form.get('paid_at') || ''), note: String(form.get('note') || '') }); setModal(null); await reload() }
+  const logout = async () => { await api.logout(); setUser(null) }; const openPayment = (debt: Debt) => { setSelectedDebt(debt); setModal('payment') }
+  return <div className="min-h-dvh bg-[var(--bg-page)] text-[var(--text-primary)]"><header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-page)]/85 backdrop-blur-md"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8"><div><p className="font-semibold">Quanly</p><p className="text-xs text-[var(--text-muted)]">Xin chào, {user.full_name}</p></div><div className="order-3 flex w-full justify-center md:order-2 md:w-auto"><GlassTabs aria-label="Điều hướng" size="md" value={page} onValueChange={setPage} options={[{ value: 'dashboard', label: 'Tổng quan' }, { value: 'contacts', label: 'Danh bạ' }, { value: 'debts', label: 'Khoản nợ' }, { value: 'history', label: 'Lịch sử' }]} /></div><div className="order-2 flex items-center gap-2 md:order-3"><GlassButton size="md" aria-label="Chuyển theme" icon={<HugeiconsIcon icon={theme === 'dark' ? Sun02Icon : Moon02Icon} />} onPointerEnter={warmTheme} onClick={(event) => setTheme(nextTheme, event.currentTarget)} /><GlassButton size="md" aria-label="Đăng xuất" icon={<HugeiconsIcon icon={Logout01Icon} />} onClick={() => void logout()} /></div></div></header><main className="mx-auto max-w-7xl px-4 py-7 sm:px-8 sm:py-9"><div className="mb-6 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-tight">{page === 'dashboard' ? 'Tổng quan công nợ' : page === 'contacts' ? 'Danh bạ của tôi' : page === 'debts' ? 'Các khoản nợ' : 'Lịch sử thanh toán'}</h1><p className="mt-1 text-sm text-[var(--text-secondary)]">Quản lý khoản người khác nợ bạn và khoản bạn đang nợ.</p></div>{page === 'contacts' ? <GlassButton size="md" icon={<HugeiconsIcon icon={Add01Icon} />} onClick={() => setModal('contact')}>Thêm danh bạ</GlassButton> : page === 'debts' || page === 'dashboard' ? <GlassButton size="md" icon={<HugeiconsIcon icon={PlusSignIcon} />} onClick={() => setModal('debt')}>Thêm khoản nợ</GlassButton> : null}</div>{page === 'dashboard' && <Dashboard summary={summary} debts={debts} onPay={openPayment} />}{page === 'contacts' && <Contacts contacts={contacts} query={query} setQuery={setQuery} onAdd={() => setModal('contact')} />}{(page === 'debts' || page === 'history') && <DebtList debts={filteredDebts} query={query} setQuery={setQuery} history={page === 'history'} onPay={openPayment} />}</main><footer className="border-t border-[var(--border-hairline)] py-4 text-center text-xs text-[var(--text-muted)]">Quanly · Hono + Cloudflare D1</footer>{modal === 'contact' && <ModalShell title="Thêm người vào danh bạ" onClose={() => setModal(null)}><form className="space-y-3" onSubmit={(event) => void createContact(event)}><label className="block text-sm">Tên<input name="name" className={inputClass} required /></label><label className="block text-sm">Điện thoại<input name="phone" className={inputClass} /></label><label className="block text-sm">Email<input name="email" type="email" className={inputClass} /></label><label className="block text-sm">Ghi chú<textarea name="note" className={inputClass} rows={2} /></label><GlassButton type="submit" className="mt-2 w-full justify-center">Lưu danh bạ</GlassButton></form></ModalShell>}{modal === 'debt' && <ModalShell title="Thêm khoản nợ" onClose={() => setModal(null)}><form className="space-y-3" onSubmit={(event) => void createDebt(event)}><label className="block text-sm">Người liên quan<select name="contact_id" className={inputClass} required>{contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}</select></label><label className="block text-sm">Chiều<select name="direction" className={inputClass} defaultValue="owed_to_user"><option value="owed_to_user">Người khác nợ tôi</option><option value="owed_by_user">Tôi nợ người khác</option></select></label><label className="block text-sm">Tên khoản nợ<input name="title" className={inputClass} required /></label><label className="block text-sm">Số tiền (VND)<input name="amount" type="number" min="1" step="1" className={inputClass} required /></label><label className="block text-sm">Hạn thanh toán<input name="due_date" type="date" className={inputClass} /></label><label className="block text-sm">Ghi chú<textarea name="note" className={inputClass} rows={2} /></label><GlassButton type="submit" className="mt-2 w-full justify-center">Lưu khoản nợ</GlassButton></form></ModalShell>}{modal === 'payment' && selectedDebt && <ModalShell title={`Ghi nhận thanh toán · ${selectedDebt.contact_name}`} onClose={() => setModal(null)}><form className="space-y-3" onSubmit={(event) => void addPayment(event)}><p className="text-sm text-[var(--text-secondary)]">Còn lại: <strong className="font-mono text-[var(--text-primary)]">{formatMoney(selectedDebt.remaining_amount)}</strong></p><label className="block text-sm">Số tiền<input name="amount" type="number" min="1" max={selectedDebt.remaining_amount} className={inputClass} required /></label><label className="block text-sm">Ngày ghi nhận<input name="paid_at" type="date" className={inputClass} /></label><label className="block text-sm">Ghi chú<textarea name="note" className={inputClass} rows={2} /></label><GlassButton type="submit" className="mt-2 w-full justify-center">Lưu thanh toán</GlassButton></form></ModalShell>}<GlassToaster title="Thông báo" /></div>
+}
+
+function Dashboard({ summary, debts, onPay }: { summary: Summary; debts: Debt[]; onPay: (debt: Debt) => void }) { const net = summary.receivable - summary.payable; return <div className="view-enter flex flex-col gap-6"><GlassStage className="p-4 sm:p-5"><div className="grid grid-cols-1 gap-4 md:grid-cols-3"><Metric icon={ArrowDown02Icon} label="Người khác nợ tôi" value={summary.receivable} tone="positive" /><Metric icon={Wallet01Icon} label="Tôi nợ người khác" value={summary.payable} tone="warning" /><Metric icon={CheckmarkCircle02Icon} label="Tổng kết ròng" value={net} tone={net >= 0 ? 'accent' : 'danger'} /></div></GlassStage><section><div className="mb-3 flex justify-between"><h2 className="font-semibold">Khoản nợ cần xử lý</h2><span className="font-mono text-xs text-[var(--text-muted)]">{summary.debt_count} khoản</span></div><DebtList debts={debts.filter((debt) => debt.status !== 'settled' && debt.status !== 'cancelled').slice(0, 5)} query="" setQuery={() => undefined} onPay={onPay} compact /></section></div> }
+function Metric({ icon, label, value, tone }: { icon: typeof Wallet01Icon; label: string; value: number; tone: 'positive' | 'warning' | 'accent' | 'danger' }) { const color = { positive: 'text-[var(--positive)] bg-[var(--positive-soft)]', warning: 'text-[var(--warning)] bg-[var(--warning-soft)]', accent: 'text-[var(--accent)] bg-[var(--accent-soft)]', danger: 'text-[var(--danger)] bg-[var(--danger-soft)]' }[tone]; return <GlassCard blur={4} className="rounded-2xl p-5"><span className={`flex size-9 items-center justify-center rounded-full ${color}`}><HugeiconsIcon icon={icon} className="size-4" /></span><p className="mt-5 text-sm text-[var(--text-secondary)]">{label}</p><p className={`mt-1 font-mono text-2xl font-semibold ${color.split(' ')[0]}`}>{formatMoney(value)}</p></GlassCard> }
+function Contacts({ contacts, query, setQuery, onAdd }: { contacts: Contact[]; query: string; setQuery: (value: string) => void; onAdd: () => void }) { const filtered = contacts.filter((contact) => `${contact.name} ${contact.email ?? ''} ${contact.phone ?? ''}`.toLowerCase().includes(query.toLowerCase())); return <div className="view-enter"><Search value={query} onChange={setQuery} placeholder="Tìm danh bạ…" />{filtered.length === 0 ? <Empty text="Chưa có người trong danh bạ." action="Thêm danh bạ" onAction={onAdd} /> : <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{filtered.map((contact) => <article key={contact.id} className="interactive-row rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"><div className="flex gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]"><HugeiconsIcon icon={UserGroupIcon} className="size-5" /></span><div><h2 className="font-semibold">{contact.name}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{contact.phone || contact.email || 'Chưa có liên hệ'}</p><p className="mt-2 text-xs text-[var(--text-muted)]">{contact.note || 'Chưa có ghi chú'}</p></div></div></article>)}</div>}</div> }
+function DebtList({ debts, query, setQuery, history, onPay, onComplete, compact = false }: { debts: Debt[]; query: string; setQuery: (value: string) => void; history?: boolean; onPay: (debt: Debt) => void; onComplete?: (debt: Debt) => void; compact?: boolean }) { const visible = query ? debts.filter((debt) => `${debt.contact_name} ${debt.title}`.toLowerCase().includes(query.toLowerCase())) : debts; return <div className="view-enter">{!compact && <Search value={query} onChange={setQuery} placeholder={history ? 'Tìm lịch sử…' : 'Tìm khoản nợ…'} />}{visible.length === 0 ? <Empty text="Không có khoản nợ phù hợp." /> : <div className="mt-4 space-y-3">{visible.map((debt) => <article key={debt.id} className="interactive-row rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${debt.direction === 'owed_to_user' ? 'bg-[var(--positive-soft)] text-[var(--positive)]' : 'bg-[var(--warning-soft)] text-[var(--warning)]'}`}>{debt.direction === 'owed_to_user' ? 'Người khác nợ tôi' : 'Tôi nợ người khác'}</span><span className="text-xs text-[var(--text-muted)]">{debt.contact_name}</span></div><h2 className="mt-2 font-semibold">{debt.title}</h2><p className="mt-1 text-xs text-[var(--text-secondary)]">Hạn: {debt.due_date || 'Chưa đặt hạn'}{debt.note ? ` · ${debt.note}` : ''}</p></div><div className="text-right"><p className="font-mono text-lg font-semibold">{formatMoney(debt.remaining_amount)}</p><p className="text-xs text-[var(--text-muted)]">trên {formatMoney(debt.amount)}</p></div></div><div className="mt-4 flex items-center gap-3"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]"><div className={`h-full rounded-full ${debt.status === 'settled' ? 'bg-[var(--positive)]' : 'bg-[var(--accent)]'}`} style={{ width: `${debt.progress_percent}%` }} /></div><span className="font-mono text-xs text-[var(--text-muted)]">{debt.progress_percent}%</span>{debt.status !== 'settled' && debt.status !== 'cancelled' && <><GlassButton size="md" className="shrink-0" onClick={() => onPay(debt)}>Ghi thanh toán</GlassButton>{onComplete && <GlassButton size="md" className="shrink-0" onClick={() => void onComplete(debt)}>Hoàn tất</GlassButton>}</>}</div></article>)}</div>}</div> }
+function Search({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) { return <label className="relative block"><HugeiconsIcon icon={Search01Icon} className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]" /><input className={`${inputClass} mt-0 pl-9`} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} /></label> }
+function Empty({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) { return <div className="mt-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-12 text-center text-sm text-[var(--text-secondary)]"><p>{text}</p>{action && onAction && <GlassButton className="mt-4" onClick={onAction}>{action}</GlassButton>}</div> }
+
+export default App

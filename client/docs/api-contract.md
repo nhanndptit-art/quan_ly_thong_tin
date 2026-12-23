@@ -14,9 +14,29 @@
 
 Kiểm tra Worker đang hoạt động.
 
-### `GET /api/debts`
+### `POST /api/auth/login`
 
-Trả danh sách khoản nợ đã được sắp xếp theo `updated_at` mới nhất. Dữ liệu tiền tệ trả về dạng số nguyên đơn vị nhỏ nhất (VND không có phần thập phân), tránh lỗi làm tròn số thực ở client.
+Đăng nhập bằng email/mật khẩu và tạo session cookie HTTP-only.
+
+### `GET /api/me`
+
+Trả thông tin usr đang đăng nhập.
+
+### `GET /api/summary`
+
+Trả tổng cần thu, tổng cần trả, tổng kết ròng và số lượng khoản nợ.
+
+### `GET /api/contacts`, `POST /api/contacts`
+
+Đọc và thêm danh bạ của usr hiện tại.
+
+### `GET /api/debts`, `POST /api/debts`, `PATCH /api/debts/:id`
+
+Đọc, thêm và cập nhật khoản nợ. Dữ liệu tiền tệ trả về dạng số nguyên đơn vị nhỏ nhất (VND không có phần thập phân), tránh lỗi làm tròn số thực ở client.
+
+### `GET /api/debts/:id/payments`, `POST /api/debts/:id/payments`
+
+Đọc lịch sử và ghi nhận một lần thanh toán. Server tự tính `remaining_amount`, `progress_percent` và chuyển trạng thái sang `partial`/`settled`.
 
 Response mẫu:
 

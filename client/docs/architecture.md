@@ -18,4 +18,4 @@ Client phải đọc URL API từ biến build `VITE_API_BASE_URL`. Không hard-
 2. Xác thực, kiểm tra input, nghiệp vụ và truy vấn SQL thuộc `server/src`.
 3. Không import mã server vào client và không dùng D1 binding trong Vercel.
 4. Mọi thay đổi schema phải có migration mới và được kiểm tra local trước khi deploy.
-5. `client/data_no.json` và `client/other_code/quan_li_lai.py` là dữ liệu/thuật toán legacy của frontend, chỉ được thay thế khi có yêu cầu riêng.
+5. `client/other_code/data_no.json` và `client/other_code/quan_li_lai.py` là dữ liệu/thuật toán legacy được giữ để đối chiếu; dữ liệu vận hành mới đi qua API và D1.

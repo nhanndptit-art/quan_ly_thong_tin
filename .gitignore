@@ -17,5 +17,3 @@ server/.wrangler/
 Thumbs.db
 .vscode/
 
-# Keep the legacy Python source out of the frontend bundle history.
-client/other_code/

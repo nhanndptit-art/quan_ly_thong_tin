@@ -7,7 +7,7 @@ import { defineConfig, type Plugin } from 'vite'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 
-/** Copies root data_no.json into dist/ on production build without modifying the source file. */
+/** Copies the legacy data source into dist/ on production build without modifying it. */
 function copyDataJson(): Plugin {
   let outDir = 'dist'
   return {
@@ -16,7 +16,7 @@ function copyDataJson(): Plugin {
       outDir = config.build.outDir
     },
     writeBundle() {
-      const src = path.join(rootDir, 'data_no.json')
+      const src = path.join(rootDir, 'other_code', 'data_no.json')
       const dest = path.resolve(rootDir, outDir, 'data_no.json')
       if (fs.existsSync(src)) {
         fs.mkdirSync(path.dirname(dest), { recursive: true })
