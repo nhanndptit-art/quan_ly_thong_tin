@@ -50,6 +50,41 @@ async function sha256(value: string) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+function bytesToHex(bytes: Uint8Array) {
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function hashPassword(password: string) {
+  const iterations = 100_000
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256)
+  return `pbkdf2-sha256:${iterations}:${bytesToHex(salt)}:${bytesToHex(new Uint8Array(bits))}`
+}
+
+function constantTimeEqual(left: string, right: string) {
+  if (left.length !== right.length) return false
+  let difference = 0
+  for (let index = 0; index < left.length; index += 1) difference |= left.charCodeAt(index) ^ right.charCodeAt(index)
+  return difference === 0
+}
+
+async function verifyPassword(password: string, storedHash: string) {
+  if (storedHash.startsWith('sha256:')) {
+    return constantTimeEqual(storedHash, `sha256:${await sha256(password)}`)
+  }
+
+  const [scheme, iterationText, saltHex, expectedHash] = storedHash.split(':')
+  const iterations = Number(iterationText)
+  if (scheme !== 'pbkdf2-sha256' || !Number.isInteger(iterations) || iterations < 100_000 || iterations > 1_000_000) return false
+  if (!/^[\da-f]{32}$/i.test(saltHex ?? '') || !/^[\da-f]{64}$/i.test(expectedHash ?? '')) return false
+
+  const salt = Uint8Array.from(saltHex.match(/.{2}/g) ?? [], (byte) => Number.parseInt(byte, 16))
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256)
+  return constantTimeEqual(bytesToHex(new Uint8Array(bits)), expectedHash.toLowerCase())
+}
+
 async function readJson<T>(c: AppContext) {
   return c.req.json<T>().catch(() => ({} as T))
 }
@@ -207,16 +242,52 @@ app.get('/api/health', (c) => c.json({ ok: true, environment: c.env.APP_ENV }))
 app.post('/api/auth/login', async (c) => {
   const body = await readJson<{ email?: string; password?: string }>(c)
   if (!body.email || !body.password) return c.json({ error: { code: 'INVALID_INPUT', message: 'Cần email và mật khẩu' } }, 400)
-  const passwordHash = `sha256:${await sha256(body.password)}`
-  const user = await c.env.DB.prepare('SELECT id, username, email, full_name FROM users WHERE email = ? AND password_hash = ?')
-    .bind(body.email.trim().toLowerCase(), passwordHash).first<{ id: string; username: string; email: string; full_name: string }>()
-  if (!user) return c.json({ error: { code: 'INVALID_CREDENTIALS', message: 'Email hoặc mật khẩu không đúng' } }, 401)
+  const user = await c.env.DB.prepare('SELECT id, username, email, full_name, password_hash FROM users WHERE email = ?')
+    .bind(body.email.trim().toLowerCase()).first<{ id: string; username: string; email: string; full_name: string; password_hash: string }>()
+  if (!user || !(await verifyPassword(body.password, user.password_hash))) {
+    return c.json({ error: { code: 'INVALID_CREDENTIALS', message: 'Email hoặc mật khẩu không đúng' } }, 401)
+  }
   const token = crypto.randomUUID()
   const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString()
   await c.env.DB.prepare('INSERT INTO sessions (id, token_hash, user_id, expires_at) VALUES (?, ?, ?, ?)')
     .bind(crypto.randomUUID(), await sha256(token), user.id, expiresAt).run()
   setCookie(c, 'quanly_session', token, { httpOnly: true, sameSite: 'Lax', secure: c.env.APP_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 30 })
-  return c.json({ data: { user, token } })
+  return c.json({ data: { user: { id: user.id, username: user.username, email: user.email, full_name: user.full_name }, token } })
+})
+
+app.post('/api/auth/register', async (c) => {
+  const body = await readJson<{ username?: string; full_name?: string; email?: string; password?: string }>(c)
+  const username = body.username?.trim().toLowerCase()
+  const fullName = body.full_name?.trim()
+  const email = body.email?.trim().toLowerCase()
+  const password = body.password
+
+  if (
+    !username || !/^[a-z0-9._-]{3,32}$/.test(username)
+    || !fullName || fullName.length > 100
+    || !email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    || !password || password.length < 8 || password.length > 128
+  ) {
+    return c.json({ error: { code: 'INVALID_INPUT', message: 'Vui lòng nhập họ tên, email hợp lệ, tên đăng nhập 3–32 ký tự và mật khẩu dài 8–128 ký tự' } }, 400)
+  }
+
+  const existingUser = await c.env.DB.prepare('SELECT id FROM users WHERE email = ? OR username = ? LIMIT 1')
+    .bind(email, username).first<{ id: string }>()
+  if (existingUser) return c.json({ error: { code: 'ACCOUNT_EXISTS', message: 'Email hoặc tên đăng nhập đã được sử dụng' } }, 409)
+
+  const user = { id: crypto.randomUUID(), username, email, full_name: fullName }
+  const insert = await c.env.DB.prepare(`
+    INSERT OR IGNORE INTO users (id, username, email, password_hash, full_name)
+    VALUES (?, ?, ?, ?, ?)
+  `).bind(user.id, user.username, user.email, await hashPassword(password), user.full_name).run()
+  if (!insert.meta.changes) return c.json({ error: { code: 'ACCOUNT_EXISTS', message: 'Email hoặc tên đăng nhập đã được sử dụng' } }, 409)
+
+  const token = crypto.randomUUID()
+  const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString()
+  await c.env.DB.prepare('INSERT INTO sessions (id, token_hash, user_id, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(crypto.randomUUID(), await sha256(token), user.id, expiresAt).run()
+  setCookie(c, 'quanly_session', token, { httpOnly: true, sameSite: 'Lax', secure: c.env.APP_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 30 })
+  return c.json({ data: { user, token } }, 201)
 })
 
 app.post('/api/auth/logout', async (c) => {

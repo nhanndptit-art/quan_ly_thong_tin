@@ -38,8 +38,10 @@ type PaymentInput = {
   note: string
 }
 
-const APP_VERSION = 'v1.4'
-const inputClass = 'mt-1 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]'
+// Keep this as the release source of truth; update the document title in client/index.html when bumping.
+const APP_VERSION = 'v1.3'
+const inputBaseClass = 'w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]'
+const inputClass = `mt-1 ${inputBaseClass}`
 const emptySummary: Summary = { receivable: 0, payable: 0, debt_count: 0, settled_count: 0 }
 
 const interestOptions = [
@@ -77,7 +79,7 @@ const LazyGlassDateReel = lazy(() => import('@/components/liquid-glass/glass-dat
 
 function SelectControl(props: GlassSelectProps) {
   return (
-    <Suspense fallback={<div className="space-y-2" aria-busy="true"><div className="text-sm font-medium">{props.label}</div><div className="h-12 w-full animate-pulse rounded-full bg-[var(--bg-subtle)]" /></div>}>
+    <Suspense fallback={<div className={props.hideLabel ? '' : 'space-y-2'} aria-busy="true">{!props.hideLabel && <div className="text-sm font-medium">{props.label}</div>}<div className="h-12 w-full animate-pulse rounded-full bg-[var(--bg-subtle)]" /></div>}>
       <LazyGlassSelect {...props} />
     </Suspense>
   )
@@ -109,18 +111,34 @@ function daysUntil(value: string) {
 function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const [email, setEmail] = useState('test1@example.com')
   const [password, setPassword] = useState('Test1234!')
+  const [passwordVisible, setPasswordVisible] = useState(false)
+  const [username, setUsername] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [registering, setRegistering] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setBusy(true)
     try {
-      onLogin((await api.login(email, password)).user)
+      const result = registering
+        ? await api.register({ username, full_name: fullName, email, password })
+        : await api.login(email, password)
+      onLogin(result.user)
     } catch (error) {
-      toast.error('Đăng nhập thất bại', { description: error instanceof Error ? error.message : 'Vui lòng thử lại' })
+      toast.error(registering ? 'Tạo tài khoản thất bại' : 'Đăng nhập thất bại', { description: error instanceof Error ? error.message : 'Vui lòng thử lại' })
     } finally {
       setBusy(false)
     }
+  }
+
+  const toggleMode = () => {
+    setRegistering((current) => !current)
+    setUsername('')
+    setFullName('')
+    setEmail('')
+    setPassword('')
+    setPasswordVisible(false)
   }
 
   return (
@@ -130,14 +148,51 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
           <p className="font-semibold text-[var(--accent)]">Quanly</p>
           <span className="rounded-md border border-[var(--border-hairline)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-muted)]">{APP_VERSION}</span>
         </div>
-        <h1 className="mt-2 text-3xl font-semibold">Quản lý công nợ</h1>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">Theo dõi người nợ bạn và các khoản bạn cần trả.</p>
+        <h1 className="mt-2 text-3xl font-semibold">{registering ? 'Tạo tài khoản' : 'Quản lý công nợ'}</h1>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">{registering ? 'Đăng ký để bắt đầu quản lý công nợ của bạn.' : 'Theo dõi người nợ bạn và các khoản bạn cần trả.'}</p>
         <form className="mt-7 space-y-4" onSubmit={submit}>
-          <label className="block text-sm">Email<input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-          <label className="block text-sm">Mật khẩu<input className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-          <GlassButton type="submit" className="w-full justify-center" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</GlassButton>
+          {registering && (
+            <>
+              <label className="block text-sm">Họ và tên<input className={inputClass} type="text" autoComplete="name" maxLength={100} value={fullName} onChange={(event) => setFullName(event.target.value)} required /></label>
+              <label className="block text-sm">Tên đăng nhập<input className={inputClass} type="text" autoComplete="username" minLength={3} maxLength={32} value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
+            </>
+          )}
+          <label className="block text-sm">Email<input className={inputClass} type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+          <div>
+            <label htmlFor="auth-password" className="block text-sm">Mật khẩu</label>
+            <div className="relative mt-1">
+              <input id="auth-password" className={`${inputBaseClass} pr-12`} type={passwordVisible ? 'text' : 'password'} autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 8 : undefined} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} required />
+              <button
+                type="button"
+                aria-label={passwordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                aria-pressed={passwordVisible}
+                className="absolute top-1/2 right-1 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                onClick={() => setPasswordVisible((visible) => !visible)}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+                  {passwordVisible ? (
+                    <>
+                      <path d="M3 3l18 18" />
+                      <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                      <path d="M9.9 5.2A11 11 0 0 1 12 5c5 0 8.6 2.9 10 7a10.8 10.8 0 0 1-3.1 4.7" />
+                      <path d="M6.2 6.2A11 11 0 0 0 2 12c1.4 4.1 5 7 10 7a10.9 10.9 0 0 0 4.1-.8" />
+                    </>
+                  ) : (
+                    <>
+                      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </>
+                  )}
+                </svg>
+              </button>
+            </div>
+          </div>
+          <GlassButton type="submit" className="w-full justify-center" disabled={busy}>{busy ? 'Đang xử lý…' : registering ? 'Tạo tài khoản' : 'Đăng nhập'}</GlassButton>
         </form>
-        <p className="mt-5 text-center text-xs text-[var(--text-muted)]">Local seed: test1@example.com / Test1234!</p>
+        <button type="button" className="mt-5 min-h-11 w-full rounded-xl text-sm font-medium text-[var(--accent)] hover:bg-[var(--bg-subtle)]" onClick={toggleMode}>
+          {registering ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Tạo tài khoản'}
+        </button>
+        {import.meta.env.DEV && !registering && <p className="mt-2 text-center text-xs text-[var(--text-muted)]">Local seed: test1@example.com / Test1234!</p>}
         <GlassToaster title="Thông báo" />
       </GlassCard>
     </main>
@@ -146,8 +201,8 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
 
 function ModalShell({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 p-3 sm:items-center sm:p-4">
-      <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 p-3 sm:items-center sm:p-4" onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[92dvh] w-full max-w-xl overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:p-6">
         <div className="flex items-center justify-between gap-4">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button type="button" className="min-h-11 min-w-11 rounded-xl text-sm text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]" onClick={onClose}>Đóng</button>
@@ -211,9 +266,24 @@ function App() {
     }
   }
 
+  const clearAccountData = () => {
+    setSummary(emptySummary)
+    setContacts([])
+    setDebts([])
+    setHistory([])
+    setPage('dashboard')
+    setModal(null)
+    setSelectedDebt(null)
+    setInstallments([])
+    setQuery('')
+    setDirectionFilter('all')
+    setHistoryFilter('all')
+  }
+
   if (loading) return <div className="flex min-h-dvh items-center justify-center bg-[var(--bg-page)] text-sm text-[var(--text-muted)]">Đang tải tài khoản…</div>
   if (!user) {
     return <Login onLogin={(nextUser) => {
+      clearAccountData()
       setUser(nextUser)
       void refresh().catch((error: unknown) => toast.error('Không thể tải dữ liệu', { description: error instanceof Error ? error.message : 'Lỗi máy chủ' }))
     }} />
@@ -281,6 +351,7 @@ function App() {
   const logout = async () => {
     try {
       await api.logout()
+      clearAccountData()
       setUser(null)
     } catch (error) {
       toast.error('Không thể đăng xuất', { description: error instanceof Error ? error.message : 'Lỗi máy chủ' })
@@ -352,7 +423,7 @@ function App() {
         {page === 'history' && <ActivityList history={history} query={query} setQuery={setQuery} filter={historyFilter} setFilter={setHistoryFilter} />}
       </main>
 
-      <footer className="border-t border-[var(--border-hairline)] py-4 text-center text-xs text-[var(--text-muted)]">Quanly · Hono + Cloudflare D1</footer>
+      <footer className="border-t border-[var(--border-hairline)] py-4 text-center text-xs text-[var(--text-muted)]">Quanly · Xdev · ver-{APP_VERSION.slice(1)}</footer>
 
       {modal === 'contact' && (
         <ModalShell title="Thêm người vào danh bạ" onClose={closeModal}>
@@ -676,7 +747,7 @@ function DebtList({ debts, query, setQuery, directionFilter, setDirectionFilter,
     <div className="view-enter">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_18rem]">
         <Search value={query} onChange={setQuery} placeholder="Tìm khoản nợ…" />
-        <SelectControl label="Lọc hướng nợ" value={directionFilter} onValueChange={(value) => setDirectionFilter(value ?? 'all')} options={directionOptions} className="!w-full" />
+        <SelectControl label="Lọc hướng nợ" hideLabel value={directionFilter} onValueChange={(value) => setDirectionFilter(value ?? 'all')} options={directionOptions} className="!w-full" />
       </div>
       {debts.length === 0 ? <Empty text="Không có khoản nợ phù hợp." /> : <DebtCards debts={debts} onPay={onPay} onEdit={onEdit} />}
     </div>
@@ -755,7 +826,7 @@ function ActivityList({ history, query, setQuery, filter, setFilter }: {
     <div className="view-enter">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_18rem]">
         <Search value={query} onChange={setQuery} placeholder="Tìm lịch sử…" />
-        <SelectControl label="Loại lịch sử" value={filter} onValueChange={(value) => setFilter(value ?? 'all')} options={historyOptions} className="!w-full" />
+        <SelectControl label="Loại lịch sử" hideLabel value={filter} onValueChange={(value) => setFilter(value ?? 'all')} options={historyOptions} className="!w-full" />
       </div>
       {visible.length === 0 ? <Empty text="Chưa có biến động phù hợp." /> : (
         <div className="mt-4 space-y-3">
@@ -813,9 +884,10 @@ function ActivityCard({ event }: { event: HistoryItem }) {
 
 function Search({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
   return (
-    <label className="relative block">
-      <HugeiconsIcon icon={Search01Icon} className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]" />
-      <input className={`${inputClass} mt-0 pl-9`} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
+    <label className="relative block h-12 w-full">
+      <span className="sr-only">{placeholder}</span>
+      <HugeiconsIcon icon={Search01Icon} className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-[var(--text-muted)]" />
+      <input className={`${inputBaseClass} block h-full pl-10`} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
     </label>
   )
 }

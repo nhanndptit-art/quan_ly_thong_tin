@@ -15,6 +15,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  register: async (input: { username: string; full_name: string; email: string; password: string }) => {
+    const result = await request<{ user: User; token: string }>('/api/auth/register', { method: 'POST', body: JSON.stringify(input) })
+    localStorage.setItem(AUTH_TOKEN_KEY, result.token)
+    return { user: result.user }
+  },
   login: async (email: string, password: string) => {
     const result = await request<{ user: User; token: string }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
     localStorage.setItem(AUTH_TOKEN_KEY, result.token)
