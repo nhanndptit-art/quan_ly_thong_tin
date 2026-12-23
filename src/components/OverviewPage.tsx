@@ -1,6 +1,39 @@
+import {
+  Analytics01Icon,
+  Calendar03Icon,
+  CheckmarkCircle02Icon,
+  ChevronDownIcon,
+  Coins01Icon,
+  Tick02Icon,
+  Wallet01Icon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { useMemo, useState } from 'react'
+
+import { GlassStage } from '@/components/GlassStage'
 import { GlassCard, GlassCounter } from '@/components/liquid-glass'
+import {
+  GlassAccordion,
+  GlassAccordionContent,
+  GlassAccordionItem,
+  GlassAccordionTrigger,
+} from '@/components/liquid-glass/glass-accordion'
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+} from '@/components/liquid-glass/glass-dropdown-menu'
 import type { DebtData } from '@/types'
-import { classifyAction, fmt, fmtPct } from '@/utils'
+import {
+  classifyAction,
+  fmt,
+  fmtPct,
+  formatMonthLabel,
+  getAvailableMonths,
+  getMonthKey,
+} from '@/utils'
 
 interface OverviewPageProps {
   data: DebtData | null
@@ -8,282 +41,338 @@ interface OverviewPageProps {
 }
 
 export function OverviewPage({ data, error }: OverviewPageProps) {
+  const [selectedMonth, setSelectedMonth] = useState<string>('latest')
+
+  const months = useMemo(() => (data ? getAvailableMonths(data.lich_su) : []), [data])
+
   if (error) {
     return (
-      <div className="flex flex-col gap-7">
-        <div className="rounded-2xl border border-[#f87171]/60 bg-[#f87171]/12 px-6 py-5 font-mono text-sm leading-relaxed text-[#f87171]">
-          ⚠️ Không thể tải <code>data_no.json</code>.<br />
-          File <code>data_no.json</code> phải nằm cùng thư mục với <code>index.html</code>.<br />
-          Hãy mở trang qua một web server (ví dụ: <code>npm run dev</code> hoặc <code>npx serve .</code>).<br />
-          <br />
-          Chi tiết: {error}
-        </div>
+      <div className="rounded-2xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-6 py-5 text-sm leading-relaxed text-[var(--danger)]">
+        <p className="font-semibold">Không thể tải dữ liệu khoản nợ</p>
+        <p className="mt-1.5 text-[var(--text-secondary)]">
+          Đảm bảo file <code className="font-mono">data_no.json</code> nằm cùng thư mục gốc và mở qua máy chủ web.
+        </p>
+        <p className="mt-2 font-mono text-xs opacity-80">{error}</p>
       </div>
     )
   }
 
   if (!data) {
     return (
-      <div className="flex flex-col gap-7">
-        <div className="rounded-2xl border border-white/10 bg-[#131629]/80 px-6 py-10 text-center font-mono text-sm text-[#8892b0]">
-          Đang tải dữ liệu từ <code>data_no.json</code>...
-        </div>
+      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-14 text-center text-sm text-[var(--text-muted)]">
+        Đang tải dữ liệu từ <code className="font-mono">data_no.json</code>…
       </div>
     )
   }
 
   const gocBanDau = data.lich_su[0]?.goc_hien_tai ?? data.tien_goc
-  const tong = data.tien_goc + data.tien_lai
-  const daTra = gocBanDau - data.tien_goc
-  const pctDaTra = gocBanDau > 0 ? (daTra / gocBanDau) * 100 : 0
-  const countPay = data.lich_su.filter((x) => classifyAction(x.hanh_dong, x.so_tien) === 'pay').length
-  const tyLe = data.tien_goc > 0 ? (data.tien_lai / data.tien_goc) * 100 : 0
-  const [y, m] = data.thang_cap_nhat_cuoi.split('-')
 
-  const circumference = 2 * Math.PI * 55
-  const offset = circumference - (pctDaTra / 100) * circumference
+  const effectiveHistory =
+    selectedMonth === 'latest'
+      ? data.lich_su
+      : data.lich_su.filter((item) => getMonthKey(item.thoi_gian) <= selectedMonth)
+
+  const snapshot = effectiveHistory[effectiveHistory.length - 1]
+  const tienGoc = selectedMonth === 'latest' ? data.tien_goc : (snapshot?.goc_hien_tai ?? data.tien_goc)
+  const tienLai = selectedMonth === 'latest' ? data.tien_lai : (snapshot?.lai_hien_tai ?? data.tien_lai)
+  const tong = tienGoc + tienLai
+  const daTra = Math.max(0, gocBanDau - tienGoc)
+  const pctDaTra = gocBanDau > 0 ? (daTra / gocBanDau) * 100 : 0
+  const tyLeLai = tienGoc > 0 ? (tienLai / tienGoc) * 100 : 0
+  const countPay = effectiveHistory.filter((x) => classifyAction(x.hanh_dong, x.so_tien) === 'pay').length
+  const totalInterestAdded = effectiveHistory
+    .filter((x) => classifyAction(x.hanh_dong, x.so_tien) === 'auto')
+    .reduce((sum, x) => sum + x.so_tien, 0)
+
+  const periodText =
+    selectedMonth === 'latest'
+      ? formatMonthLabel(data.thang_cap_nhat_cuoi)
+      : formatMonthLabel(selectedMonth)
+
+  const circumference = 2 * Math.PI * 46
+  const dashOffset = circumference - (pctDaTra / 100) * circumference
 
   return (
-    <div className="flex flex-col gap-7">
-      {/* Ambient backdrop stage so clear GlassCard widgets refract real DOM colour */}
-      <div className="relative isolate overflow-hidden rounded-[30px] border border-white/10 bg-[#101324] p-5 sm:p-6">
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-          <div
-            className="absolute -top-20 -left-16 size-80 rounded-full opacity-55 blur-2xl"
-            style={{ background: 'radial-gradient(circle, #7c5cfc 0%, transparent 70%)' }}
-          />
-          <div
-            className="absolute top-1/3 left-1/2 size-72 -translate-x-1/2 rounded-full opacity-40 blur-2xl"
-            style={{ background: 'radial-gradient(circle, #22d3a4 0%, transparent 70%)' }}
-          />
-          <div
-            className="absolute -right-14 -bottom-20 size-80 rounded-full opacity-45 blur-2xl"
-            style={{ background: 'radial-gradient(circle, #fbbf24 0%, transparent 70%)' }}
-          />
-          <div
-            className="absolute top-6 right-12 size-44 rounded-full opacity-35 blur-xl"
-            style={{ background: 'radial-gradient(circle, #f87171 0%, transparent 70%)' }}
-          />
+    <div className="view-enter flex flex-col gap-6">
+      {/* Header row with minimalist title and GlassDropdownMenu period filter */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            Tổng quan khoản nợ
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {selectedMonth === 'latest'
+              ? `Số liệu mới nhất tính đến ${periodText}`
+              : `Trạng thái sổ nợ tại mốc ${periodText}`}
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-          {/* Progress Ring GlassCard */}
+        <GlassDropdownMenu>
+          <GlassDropdownMenuTrigger className="border-[var(--border-strong)] bg-[var(--bg-surface)]/75 text-[var(--text-primary)]">
+            <HugeiconsIcon icon={Calendar03Icon} />
+            <span>{selectedMonth === 'latest' ? 'Mốc: Hiện tại' : `Mốc: ${periodText}`}</span>
+            <HugeiconsIcon icon={ChevronDownIcon} className="opacity-60" />
+          </GlassDropdownMenuTrigger>
+          <GlassDropdownMenuContent align="end">
+            <GlassDropdownMenuItem onSelect={() => setSelectedMonth('latest')}>
+              <HugeiconsIcon
+                icon={Tick02Icon}
+                className={selectedMonth === 'latest' ? 'opacity-100' : 'opacity-0'}
+              />
+              <span>Hiện tại ({formatMonthLabel(data.thang_cap_nhat_cuoi)})</span>
+            </GlassDropdownMenuItem>
+            <GlassDropdownMenuSeparator />
+            {months.map((m) => (
+              <GlassDropdownMenuItem key={m.key} onSelect={() => setSelectedMonth(m.key)}>
+                <HugeiconsIcon
+                  icon={Tick02Icon}
+                  className={selectedMonth === m.key ? 'opacity-100' : 'opacity-0'}
+                />
+                <span className="flex-1">{m.label}</span>
+                <span className="ml-3 font-mono text-xs opacity-55">{m.count}</span>
+              </GlassDropdownMenuItem>
+            ))}
+          </GlassDropdownMenuContent>
+        </GlassDropdownMenu>
+      </div>
+
+      {/* Bento Glass Stage */}
+      <GlassStage>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Primary Hero Balance & Repayment Ring */}
           <GlassCard
             role="group"
-            aria-label="Tiến độ thanh toán"
-            tint={0.56}
-            blur={6}
-            className="flex flex-row items-center justify-between gap-5 rounded-3xl p-6 sm:p-7 lg:flex-col lg:justify-center"
+            aria-label="Tổng nợ cần thanh toán"
+            blur={4}
+            className="flex flex-col justify-between gap-6 rounded-3xl p-6 sm:p-7 lg:col-span-5"
           >
-            <div className="flex flex-col items-center gap-4">
-              <div className="font-mono text-[11px] tracking-[0.08em] text-[#9aa5c4] uppercase">
-                ĐÃ THANH TOÁN
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium text-[var(--text-muted)]">
+                  Tổng nợ cần thanh toán
+                </p>
+                <div className="mt-2 font-mono text-3xl leading-tight font-semibold tracking-[-0.03em] sm:text-[34px]">
+                  <GlassCounter value={Math.round(tong)} locales="vi-VN" /> ₫
+                </div>
               </div>
-              <div className="relative size-[140px]">
-                <svg className="size-full -rotate-90" width="140" height="140" viewBox="0 0 140 140">
-                  <defs>
-                    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#7c5cfc" />
-                      <stop offset="100%" stopColor="#22d3a4" />
-                    </linearGradient>
-                  </defs>
+
+              <div className="relative size-[108px] shrink-0">
+                <svg className="size-full -rotate-90" viewBox="0 0 108 108">
                   <circle
-                    cx="70"
-                    cy="70"
-                    r="55"
+                    cx="54"
+                    cy="54"
+                    r="46"
                     fill="none"
-                    stroke="rgba(255,255,255,0.12)"
-                    strokeWidth="10"
+                    stroke="currentColor"
+                    strokeOpacity="0.1"
+                    strokeWidth="8"
                   />
                   <circle
-                    cx="70"
-                    cy="70"
-                    r="55"
+                    cx="54"
+                    cy="54"
+                    r="46"
                     fill="none"
-                    stroke="url(#ringGrad)"
-                    strokeWidth="10"
+                    stroke="var(--positive)"
+                    strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={circumference}
-                    strokeDashoffset={offset}
-                    className="transition-[stroke-dashoffset] duration-1000 ease-out"
+                    strokeDashoffset={dashOffset}
+                    className="transition-[stroke-dashoffset] duration-700 ease-out"
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <div className="font-mono text-[26px] leading-none font-semibold text-white">
+                  <span className="font-mono text-lg font-semibold">
                     <GlassCounter
                       value={Number(pctDaTra.toFixed(1))}
                       locales="en-US"
                       format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
                     />
                     %
-                  </div>
-                  <div className="mt-1 text-[10px] tracking-[0.04em] text-[#9aa5c4]">đã trả</div>
+                  </span>
+                  <span className="text-[10px] opacity-60">đã trả</span>
                 </div>
               </div>
             </div>
 
-            <div className="text-left lg:text-center">
-              <div className="font-mono text-[13px] font-semibold text-[#22d3a4]">
-                {daTra > 0 ? fmt(daTra) : '0 ₫'}
+            <div className="space-y-2.5">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-current/10">
+                <div
+                  className="h-full rounded-full bg-[var(--positive)] transition-[width] duration-700 ease-out"
+                  style={{ width: `${Math.min(100, Math.max(0, pctDaTra))}%` }}
+                />
               </div>
-              <div className="mt-0.5 text-[11px] text-[#9aa5c4]">/ tổng nợ ban đầu</div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="opacity-65">Đã giảm gốc: {fmt(daTra)}</span>
+                <span className="font-mono opacity-65">Ban đầu: {fmt(gocBanDau)}</span>
+              </div>
             </div>
           </GlassCard>
 
-          {/* 4 KPI Stat GlassCards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {/* 4 Minimalist Metric GlassCards */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
             <GlassCard
               role="group"
-              aria-label="Tiền gốc"
-              tint={0.56}
-              blur={6}
-              className="relative flex flex-col gap-2.5 overflow-hidden rounded-3xl p-6"
+              aria-label="Tiền gốc còn lại"
+              blur={4}
+              className="flex flex-col justify-between gap-3 rounded-3xl p-5 sm:p-6"
             >
-              <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-[#7c5cfc]" />
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] tracking-[0.06em] text-[#9aa5c4] uppercase">
-                  TIỀN GỐC
+                <span className="text-xs font-medium opacity-70">Tiền gốc còn lại</span>
+                <span className="flex size-8 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <HugeiconsIcon icon={Wallet01Icon} className="size-4" />
                 </span>
-                <span className="text-base opacity-85">🏦</span>
               </div>
-              <div className="font-mono text-[21px] leading-tight font-semibold tracking-[-0.02em] text-white">
-                <GlassCounter value={Math.round(data.tien_goc)} locales="vi-VN" /> ₫
+              <div>
+                <div className="font-mono text-2xl font-semibold tracking-[-0.02em]">
+                  <GlassCounter value={Math.round(tienGoc)} locales="vi-VN" /> ₫
+                </div>
+                <p className="mt-1 text-xs opacity-55">Dư nợ gốc làm cơ sở tính lãi</p>
               </div>
-              <div className="text-xs text-[#9aa5c4]">Số tiền gốc còn lại</div>
             </GlassCard>
 
             <GlassCard
               role="group"
-              aria-label="Tiền lãi"
-              tint={0.56}
-              blur={6}
-              className="relative flex flex-col gap-2.5 overflow-hidden rounded-3xl p-6"
+              aria-label="Tiền lãi phát sinh"
+              blur={4}
+              className="flex flex-col justify-between gap-3 rounded-3xl p-5 sm:p-6"
             >
-              <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-[#fbbf24]" />
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] tracking-[0.06em] text-[#9aa5c4] uppercase">
-                  TIỀN LÃI
+                <span className="text-xs font-medium opacity-70">Tiền lãi cộng dồn</span>
+                <span className="flex size-8 items-center justify-center rounded-full bg-[var(--warning-soft)] text-[var(--warning)]">
+                  <HugeiconsIcon icon={Coins01Icon} className="size-4" />
                 </span>
-                <span className="text-base opacity-85">📈</span>
               </div>
-              <div className="font-mono text-[21px] leading-tight font-semibold tracking-[-0.02em] text-[#fbbf24]">
-                <GlassCounter value={Math.round(data.tien_lai)} locales="vi-VN" /> ₫
+              <div>
+                <div className="font-mono text-2xl font-semibold tracking-[-0.02em] text-[var(--warning)]">
+                  <GlassCounter value={Math.round(tienLai)} locales="vi-VN" /> ₫
+                </div>
+                <p className="mt-1 text-xs opacity-55">Lãi phát sinh hiện tại</p>
               </div>
-              <div className="text-xs text-[#9aa5c4]">Lãi phát sinh hiện tại</div>
             </GlassCard>
 
             <GlassCard
               role="group"
-              aria-label="Tổng nợ"
-              tint={0.56}
-              blur={6}
-              className="relative flex flex-col gap-2.5 overflow-hidden rounded-3xl p-6"
+              aria-label="Tổng đã trả vào gốc"
+              blur={4}
+              className="flex flex-col justify-between gap-3 rounded-3xl p-5 sm:p-6"
             >
-              <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-[#f87171]" />
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] tracking-[0.06em] text-[#9aa5c4] uppercase">
-                  TỔNG NỢ
+                <span className="text-xs font-medium opacity-70">Đã thanh toán</span>
+                <span className="flex size-8 items-center justify-center rounded-full bg-[var(--positive-soft)] text-[var(--positive)]">
+                  <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-4" />
                 </span>
-                <span className="text-base opacity-85">⚖️</span>
               </div>
-              <div className="font-mono text-[21px] leading-tight font-semibold tracking-[-0.02em] text-[#f87171]">
-                <GlassCounter value={Math.round(tong)} locales="vi-VN" /> ₫
+              <div>
+                <div className="font-mono text-2xl font-semibold tracking-[-0.02em] text-[var(--positive)]">
+                  <GlassCounter value={Math.round(daTra)} locales="vi-VN" /> ₫
+                </div>
+                <p className="mt-1 text-xs opacity-55">{countPay} lần thanh toán đã ghi nhận</p>
               </div>
-              <div className="text-xs text-[#9aa5c4]">Gốc + lãi cần trả</div>
             </GlassCard>
 
             <GlassCard
               role="group"
-              aria-label="Đã thanh toán"
-              tint={0.56}
-              blur={6}
-              className="relative flex flex-col gap-2.5 overflow-hidden rounded-3xl p-6"
+              aria-label="Tỷ lệ lãi trên gốc"
+              blur={4}
+              className="flex flex-col justify-between gap-3 rounded-3xl p-5 sm:p-6"
             >
-              <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-[#22d3a4]" />
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] tracking-[0.06em] text-[#9aa5c4] uppercase">
-                  ĐÃ THANH TOÁN
+                <span className="text-xs font-medium opacity-70">Tỷ lệ lãi / gốc</span>
+                <span className="flex size-8 items-center justify-center rounded-full bg-current/8 opacity-75">
+                  <HugeiconsIcon icon={Analytics01Icon} className="size-4" />
                 </span>
-                <span className="text-base opacity-85">✅</span>
               </div>
-              <div className="font-mono text-[21px] leading-tight font-semibold tracking-[-0.02em] text-[#22d3a4]">
-                <GlassCounter value={daTra > 0 ? Math.round(daTra) : 0} locales="vi-VN" /> ₫
+              <div>
+                <div className="font-mono text-2xl font-semibold tracking-[-0.02em]">
+                  <GlassCounter
+                    value={Number(tyLeLai.toFixed(1))}
+                    locales="en-US"
+                    format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                  />
+                  %
+                </div>
+                <p className="mt-1 text-xs opacity-55">Tỷ trọng lãi trên gốc hiện tại</p>
               </div>
-              <div className="text-xs text-[#9aa5c4]">Tổng đã trả vào gốc</div>
             </GlassCard>
           </div>
         </div>
-      </div>
+      </GlassStage>
 
-      {/* Plain info detail panel (following layout.md: plain panels for lists/details) */}
-      <section className="rounded-2xl border border-white/10 bg-[#131629]/85 px-7 py-6">
-        <h2 className="mb-4 font-mono text-[13px] font-semibold tracking-[0.06em] text-[#8892b0] uppercase">
-          Thông tin chi tiết
-        </h2>
-        <div className="flex flex-col divide-y divide-white/[0.08]">
-          <div className="flex items-center justify-between py-3.5 first:pt-0">
-            <div className="flex items-center gap-2 text-[13px] text-[#8892b0]">
-              <span>📅</span>
-              <span>Cập nhật lần cuối</span>
+      {/* Bottom 2-column detail ledger + Liquid Glass Accordion */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-5 lg:col-span-7">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Thông số chi tiết</h2>
+          <div className="mt-3 divide-y divide-[var(--border-hairline)] text-sm">
+            <div className="flex items-center justify-between py-3">
+              <span className="text-[var(--text-secondary)]">Kỳ cập nhật</span>
+              <span className="font-mono font-medium text-[var(--accent)]">{periodText}</span>
             </div>
-            <div className="font-mono text-[13px] font-medium text-[#7c5cfc]">
-              Tháng {m}/{y}
+            <div className="flex items-center justify-between py-3">
+              <span className="text-[var(--text-secondary)]">Số lần biến động</span>
+              <span className="font-mono font-medium">{effectiveHistory.length} lần</span>
             </div>
-          </div>
-
-          <div className="flex items-center justify-between py-3.5">
-            <div className="flex items-center gap-2 text-[13px] text-[#8892b0]">
-              <span>🕐</span>
-              <span>Số lần biến động</span>
+            <div className="flex items-center justify-between py-3">
+              <span className="text-[var(--text-secondary)]">Số lần thanh toán</span>
+              <span className="font-mono font-medium">{countPay} lần</span>
             </div>
-            <div className="font-mono text-[13px] font-medium text-[#e8eaf6]">
-              {data.lich_su.length} lần
+            <div className="flex items-center justify-between py-3">
+              <span className="text-[var(--text-secondary)]">Tổng lãi đã cộng trong sổ</span>
+              <span className="font-mono font-medium text-[var(--warning)]">
+                +{fmt(totalInterestAdded)}
+              </span>
             </div>
-          </div>
-
-          <div className="flex items-center justify-between py-3.5">
-            <div className="flex items-center gap-2 text-[13px] text-[#8892b0]">
-              <span>💸</span>
-              <span>Số lần thanh toán</span>
-            </div>
-            <div className="font-mono text-[13px] font-medium text-[#e8eaf6]">
-              {countPay} lần
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between py-3.5">
-            <div className="flex items-center gap-2 text-[13px] text-[#8892b0]">
-              <span>📊</span>
-              <span>Tỷ lệ lãi / gốc</span>
-            </div>
-            <div className="font-mono text-[13px] font-medium text-[#e8eaf6]">
-              {fmtPct(tyLe)}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-3.5">
-            <div className="flex items-center gap-2 text-[13px] text-[#8892b0]">
-              <span>⚠️</span>
-              <span>Trạng thái</span>
-            </div>
-            <div>
-              {data.tien_goc === 0 ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#22d3a4]/14 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#22d3a4]">
-                  ✅ Đã tất toán
+            <div className="flex items-center justify-between pt-3">
+              <span className="text-[var(--text-secondary)]">Trạng thái</span>
+              {tienGoc === 0 ? (
+                <span className="rounded-full bg-[var(--positive-soft)] px-2.5 py-0.5 font-mono text-xs font-medium text-[var(--positive)]">
+                  Đã tất toán
                 </span>
               ) : pctDaTra >= 50 ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fbbf24]/14 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#fbbf24]">
-                  🔄 Đang trả (&gt;50%)
+                <span className="rounded-full bg-[var(--warning-soft)] px-2.5 py-0.5 font-mono text-xs font-medium text-[var(--warning)]">
+                  Đang trả (&gt;50%)
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f87171]/14 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#f87171]">
-                  ⚠️ Đang theo dõi
+                <span className="rounded-full bg-[var(--danger-soft)] px-2.5 py-0.5 font-mono text-xs font-medium text-[var(--danger)]">
+                  Đang theo dõi
                 </span>
               )}
             </div>
           </div>
+        </section>
+
+        <div className="relative isolate flex flex-col justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-stage)] p-5 lg:col-span-5">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-75"
+            style={{
+              backgroundImage:
+                'linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px)',
+              backgroundSize: '36px 36px',
+            }}
+          />
+          <GlassAccordion variant="tiles" collapsible defaultValue={['structure']}>
+            <GlassAccordionItem value="structure">
+              <GlassAccordionTrigger>Cơ cấu khoản nợ</GlassAccordionTrigger>
+              <GlassAccordionContent>
+                <p className="text-sm leading-relaxed">
+                  Gốc khởi điểm <span className="font-mono font-medium">{fmt(gocBanDau)}</span>, tỷ
+                  lệ lãi phát sinh <span className="font-mono font-medium">0.5%/tháng</span> trên
+                  dư nợ gốc còn lại ({fmtPct(tyLeLai)} tổng lãi trên gốc hiện tại).
+                </p>
+              </GlassAccordionContent>
+            </GlassAccordionItem>
+            <GlassAccordionItem value="source">
+              <GlassAccordionTrigger>Chế độ chỉ đọc (Read-Only)</GlassAccordionTrigger>
+              <GlassAccordionContent>
+                <p className="text-sm leading-relaxed">
+                  Giao diện chỉ đọc trực tiếp từ <code className="font-mono">data_no.json</code> và
+                  không tự động thay đổi cấu hình hay dữ liệu gốc.
+                </p>
+              </GlassAccordionContent>
+            </GlassAccordionItem>
+          </GlassAccordion>
         </div>
-      </section>
+      </div>
     </div>
   )
 }

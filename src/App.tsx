@@ -1,31 +1,29 @@
-import { Clock01Icon, LayoutGridIcon, RotateCcwIcon } from '@hugeicons/core-free-icons'
+import {
+  Clock01Icon,
+  LayoutGridIcon,
+  Moon02Icon,
+  RotateCcwIcon,
+  Sun02Icon,
+} from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { HistoryPage } from '@/components/HistoryPage'
 import { OverviewPage } from '@/components/OverviewPage'
-import { GlassBadge, GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassTabs, setGlassTempo } from '@/components/liquid-glass'
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
+import { useTheme, warmTheme } from '@/theme'
 import type { DebtData } from '@/types'
 
 type PageKey = 'overview' | 'history'
 
-const MOBILE_QUERY = '(max-width: 759px)'
-const subscribeMobile = (cb: () => void) => {
-  const mql = matchMedia(MOBILE_QUERY)
-  mql.addEventListener('change', cb)
-  return () => mql.removeEventListener('change', cb)
-}
+setGlassTempo('quick')
 
 export default function App() {
   const [page, setPage] = useState<PageKey>('overview')
   const [data, setData] = useState<DebtData | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const isMobile = useSyncExternalStore(
-    subscribeMobile,
-    () => matchMedia(MOBILE_QUERY).matches,
-    () => false,
-  )
+  const [theme, setTheme] = useTheme()
 
   const loadData = useCallback(async (notify = false) => {
     const url = `./data_no.json?t=${Date.now()}`
@@ -38,8 +36,8 @@ export default function App() {
       setData(json)
       setError(null)
       if (notify) {
-        toast.success('Đã làm mới dữ liệu', {
-          description: `Cập nhật kỳ ${json.thang_cap_nhat_cuoi} · ${json.lich_su.length} bản ghi`,
+        toast.success('Đã cập nhật dữ liệu mới nhất', {
+          description: `Kỳ ${json.thang_cap_nhat_cuoi} · ${json.lich_su.length} bản ghi`,
         })
       }
     } catch (err) {
@@ -56,112 +54,108 @@ export default function App() {
     void loadData(false)
   }, [loadData])
 
-  const footerText = error
+  const statusText = error
     ? 'Lỗi tải dữ liệu'
     : data
       ? (() => {
           const [y, m] = data.thang_cap_nhat_cuoi.split('-')
-          return `Cập nhật: ${m}/${y}`
+          return `Cập nhật ${m}/${y}`
         })()
-      : 'Đang tải...'
+      : 'Đang tải…'
 
-  const navOptions = [
-    {
-      value: 'overview' as const,
-      label: 'Tổng quan',
-      icon: <HugeiconsIcon icon={LayoutGridIcon} />,
-    },
-    {
-      value: 'history' as const,
-      label: (
-        <span className="inline-flex items-center gap-2">
-          <span>Lịch sử biến động</span>
-          <span className="rounded-full bg-[#7c5cfc] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-            {data ? data.lich_su.length : '—'}
-          </span>
-        </span>
-      ),
-      icon: <HugeiconsIcon icon={Clock01Icon} />,
-    },
-  ]
+  const nextTheme = theme === 'dark' ? 'light' : 'dark'
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[#0d0f1a] text-[#e8eaf6] md:flex-row">
-      {/* Plain sidebar / mobile header */}
-      <aside className="flex shrink-0 flex-col border-b border-white/[0.08] bg-[#131629] md:w-[280px] md:border-r md:border-b-0">
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-5 md:pt-7 md:pb-5">
+    <div className="flex min-h-dvh flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
+      {/* Minimalist Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-page)]/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
+          {/* Brand: DebtTracker v1.2 (Live badge removed) */}
           <div className="flex items-center gap-2.5">
-            <div className="flex size-[34px] shrink-0 items-center justify-center rounded-[9px] bg-[#7c5cfc] text-base shadow-[0_0_18px_rgba(124,92,252,0.3)]">
-              💳
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[15px] font-bold tracking-[0.02em] text-[#e8eaf6]">
-                  DebtTracker
-                </span>
-                <GlassBadge className="bg-[#7c5cfc] text-white" dotColor="#22d3a4">
-                  Live
-                </GlassBadge>
-              </div>
-              <div className="mt-0.5 font-mono text-[11px] tracking-[0.04em] text-[#5b678d]">
-                v1.0 · READ-ONLY
-              </div>
+            <img
+              src="/favicon.svg"
+              alt=""
+              className="size-8 rounded-lg shadow-xs"
+            />
+            <div className="flex items-baseline gap-2">
+              <span className="text-[15px] font-semibold tracking-[-0.01em]">DebtTracker</span>
+              <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-muted)]">
+                v1.2
+              </span>
             </div>
           </div>
-        </div>
 
-        <nav className="flex-1 overflow-y-auto px-4 py-3 md:py-5">
-          <GlassTabs
-            aria-label="Điều hướng trang"
-            orientation={isMobile ? 'horizontal' : 'vertical'}
-            size="lg"
-            value={page}
-            onValueChange={setPage}
-            options={navOptions}
-            className="w-full"
-          />
-        </nav>
-
-        <div className="hidden border-t border-white/[0.08] px-5 py-4 md:block">
-          <div className="flex items-center gap-2 font-mono text-[11px] text-[#5b678d]">
-            <span className="dot-live size-[7px] shrink-0 rounded-full bg-[#22d3a4]" />
-            <span>{footerText}</span>
+          {/* Center Navigation: GlassTabs */}
+          <div className="order-3 flex w-full justify-center md:order-2 md:w-auto">
+            <GlassTabs
+              aria-label="Điều hướng chính"
+              size="md"
+              value={page}
+              onValueChange={setPage}
+              options={[
+                {
+                  value: 'overview',
+                  label: 'Tổng quan',
+                  icon: <HugeiconsIcon icon={LayoutGridIcon} />,
+                },
+                {
+                  value: 'history',
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>Lịch sử biến động</span>
+                      <span className="rounded-full bg-[var(--accent)] px-1.5 py-px font-mono text-[10px] font-semibold text-white">
+                        {data ? data.lich_su.length : '—'}
+                      </span>
+                    </span>
+                  ),
+                  icon: <HugeiconsIcon icon={Clock01Icon} />,
+                },
+              ]}
+            />
           </div>
-        </div>
-      </aside>
 
-      {/* Main content */}
-      <main className="min-h-0 flex-1 overflow-y-auto px-5 py-6 md:px-10 md:py-9">
-        <div className="mx-auto flex max-w-5xl flex-col gap-7">
-          <header className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <div className="font-mono text-[11px] tracking-[0.1em] text-[#7c5cfc] uppercase">
-                {page === 'overview' ? 'TỔNG QUAN' : 'LỊCH SỬ'}
-              </div>
-              <h1 className="text-[26px] font-bold tracking-[-0.02em] text-[#e8eaf6]">
-                {page === 'overview' ? 'Chi tiết khoản nợ' : 'Biến động & Thanh toán'}
-              </h1>
-            </div>
-
+          {/* Right Controls: 40px row (md), 8px gap */}
+          <div className="order-2 flex items-center gap-2 md:order-3">
             <GlassButton
               size="md"
-              material="tinted"
-              className="border border-white/15 bg-white/10 text-white"
               icon={<HugeiconsIcon icon={RotateCcwIcon} />}
               iconPosition="start"
               onClick={() => loadData(true)}
             >
-              Làm mới
+              <span className="hidden sm:inline">Làm mới</span>
             </GlassButton>
-          </header>
 
-          {page === 'overview' ? (
-            <OverviewPage data={data} error={error} />
-          ) : (
-            <HistoryPage data={data} error={error} />
-          )}
+            <GlassButton
+              size="md"
+              aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+              icon={<HugeiconsIcon icon={theme === 'dark' ? Sun02Icon : Moon02Icon} />}
+              iconPosition="start"
+              onPointerEnter={warmTheme}
+              onFocus={warmTheme}
+              onClick={(event) => setTheme(nextTheme, event.currentTarget)}
+            >
+              <span className="hidden sm:inline">{theme === 'dark' ? 'Sáng' : 'Tối'}</span>
+            </GlassButton>
+          </div>
         </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-8 sm:py-9">
+        {page === 'overview' ? (
+          <OverviewPage data={data} error={error} />
+        ) : (
+          <HistoryPage data={data} error={error} />
+        )}
       </main>
+
+      {/* Minimalist Read-Only Footer */}
+      <footer className="border-t border-[var(--border-hairline)] py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-[var(--text-muted)] sm:px-8">
+          <span className="font-mono">DebtTracker v1.2 · Chế độ chỉ đọc</span>
+          <span className="font-mono">{statusText}</span>
+        </div>
+      </footer>
 
       <GlassToaster
         side="bottom"
