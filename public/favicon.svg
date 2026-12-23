@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#0F172A" />
+  <rect x="3.5" y="3.5" width="57" height="57" rx="12.5" stroke="#FFFFFF" stroke-opacity="0.14" />
+  <!-- Progress arc representing debt repayment -->
+  <circle cx="32" cy="32" r="18" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="5" />
+  <path
+    d="M32 14 A18 18 0 1 1 16.4 41"
+    stroke="url(#dt-arc)"
+    stroke-width="5"
+    stroke-linecap="round"
+  />
+  <!-- Minimalist ledger bars -->
+  <rect x="24" y="26" width="16" height="3.2" rx="1.6" fill="#F8FAFC" />
+  <rect x="24" y="33" width="11" height="3.2" rx="1.6" fill="#34D399" />
+  <defs>
+    <linearGradient id="dt-arc" x1="16" y1="14" x2="50" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+</svg>
