@@ -10,4 +10,4 @@ migrations_dir = "migrations"
 
 [vars]
 APP_ENV = "production"
-CORS_ORIGIN = "quan-ly-thong-tin-test.vercel.app"
+CORS_ORIGIN = "https://quan-ly-thong-tin-test.vercel.app"
