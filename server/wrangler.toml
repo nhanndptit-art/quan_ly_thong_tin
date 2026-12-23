@@ -5,9 +5,9 @@ compatibility_date = "2026-12-23"
 [[d1_databases]]
 binding = "DB"
 database_name = "quanly-db"
-database_id = "REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID"
+database_id = "16a9cafd-a98c-40e4-9ca7-806cd8763488"
 migrations_dir = "migrations"
 
 [vars]
 APP_ENV = "production"
-CORS_ORIGIN = "https://REPLACE_WITH_VERCEL_DOMAIN.vercel.app"
+CORS_ORIGIN = "quan-ly-thong-tin-test.vercel.app"
