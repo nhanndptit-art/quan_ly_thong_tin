@@ -1,4 +1,4 @@
-import type { ApiResponse, Contact, Debt, HistoryItem, Summary, User } from '@/types'
+import type { ApiResponse, Contact, Debt, HistoryItem, Installment, InterestCycle, InterestMethod, RepaymentType, Summary, User } from '@/types'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8787'
 const AUTH_TOKEN_KEY = 'quanly_auth_token'
@@ -28,9 +28,31 @@ export const api = {
   me: () => request<User>('/api/me'), summary: () => request<Summary>('/api/summary'), contacts: () => request<Contact[]>('/api/contacts'),
   createContact: (input: Pick<Contact, 'name' | 'phone' | 'email' | 'note'>) => request<{ id: string }>('/api/contacts', { method: 'POST', body: JSON.stringify(input) }),
   debts: () => request<Debt[]>('/api/debts'), history: () => request<HistoryItem[]>('/api/history'),
-  createDebt: (input: { contact_id: string; direction: Debt['direction']; title: string; amount: number; due_date?: string; note?: string }) => request<{ id: string }>('/api/debts', { method: 'POST', body: JSON.stringify(input) }),
-  updateDebt: (id: string, input: Partial<Pick<Debt, 'title' | 'due_date' | 'note' | 'status'>>) => request<{ ok: boolean }>(`/api/debts/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
-  addPayment: (id: string, input: { amount: number; paid_at?: string; note?: string }) => request<{ remaining_amount: number; status: string }>(`/api/debts/${id}/payments`, { method: 'POST', body: JSON.stringify(input) }),
+  installments: (id: string) => request<Installment[]>(`/api/debts/${id}/installments`),
+  createDebt: (input: {
+    contact_id: string
+    direction: Debt['direction']
+    title: string
+    amount: number
+    due_date?: string | null
+    note?: string
+    interest_method: InterestMethod
+    interest_rate: number
+    interest_cycle: InterestCycle
+    repayment_type: RepaymentType
+    monthly_due_day?: number
+    monthly_amount?: number
+  }) => request<{ id: string }>('/api/debts', { method: 'POST', body: JSON.stringify(input) }),
+  updateDebt: (id: string, input: Partial<Pick<Debt, 'title' | 'due_date' | 'note' | 'status' | 'interest_method' | 'interest_rate' | 'interest_cycle' | 'repayment_type' | 'monthly_due_day' | 'monthly_amount'>>) => request<{ ok: boolean }>(`/api/debts/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+  addPayment: (id: string, input: {
+    amount: number
+    principal_amount?: number
+    interest_amount?: number
+    allocation: 'principal' | 'interest' | 'split'
+    installment_id?: string | null
+    paid_at?: string
+    note?: string
+  }) => request<{ remaining_amount: number; principal_remaining: number; interest_remaining: number; status: string }>(`/api/debts/${id}/payments`, { method: 'POST', body: JSON.stringify(input) }),
 }
 
 export const formatMoney = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`

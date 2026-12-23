@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quanly — Luồng lãi và trả nợ</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f5f6f8;
+        --paper-2: #e9edf3;
+        --ink: #0f172a;
+        --muted: #475569;
+        --soft: #64748b;
+        --rule: rgba(15, 23, 42, .12);
+        --accent: #0071e3;
+        --link: #059669;
+        --surface: #ffffff;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --paper: #0b0d12;
+          --paper-2: #111520;
+          --ink: #f4f4f5;
+          --muted: #a1a1aa;
+          --soft: #71717a;
+          --rule: rgba(255, 255, 255, .14);
+          --accent: #3b82f6;
+          --link: #34d399;
+          --surface: #12151e;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        line-height: 1.5;
+      }
+      main { max-width: 1320px; margin: 0 auto; padding: 32px 24px 40px; }
+      .eyebrow {
+        color: var(--accent);
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+      }
+      h1 { margin: 8px 0 4px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.035em; line-height: 1.15; }
+      .lede { max-width: 760px; margin: 0; color: var(--muted); font-size: 16px; }
+      .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0 18px; }
+      .fact { min-height: 76px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 16px; background: var(--surface); }
+      .fact strong { display: block; font-size: 14px; }
+      .fact span { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+      .diagram-wrap { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; border: 1px solid var(--rule); border-radius: 20px; background: var(--paper); }
+      svg { display: block; width: 100%; min-width: 728px; height: auto; }
+      .note { margin: 14px 2px 0; color: var(--muted); font-size: 13px; }
+      .node { fill: var(--surface); stroke: var(--rule); stroke-width: 1; }
+      .focal-node { fill: color-mix(in srgb, var(--accent) 7%, var(--surface)); stroke: var(--accent); stroke-width: 2; }
+      .lane-a { fill: color-mix(in srgb, var(--ink) 2%, var(--paper)); }
+      .grid-dot { fill: color-mix(in srgb, var(--ink) 12%, transparent); }
+      .lane-rule, .label-rule { stroke: var(--rule); stroke-width: .8; }
+      .step-chip { fill: color-mix(in srgb, var(--ink) 10%, transparent); }
+      .step-chip-focal { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
+      .step-number, .step-label, .lane-name, .node-role, .node-name, .node-sub, .node-tool, .chip-text, .legend-label, .legend-text, .edge-label { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      .step-number, .lane-name, .node-role, .chip-text, .legend-label { font-family: "JetBrains Mono", ui-monospace, monospace; }
+      .step-number { fill: var(--muted); font-size: 9px; font-weight: 600; text-anchor: middle; }
+      .step-number-focal, .step-label-focal { fill: var(--accent); }
+      .step-label { fill: var(--muted); font-size: 8px; font-weight: 600; text-anchor: middle; letter-spacing: .04em; }
+      .lane-name { fill: var(--muted); font-size: 7px; font-weight: 600; letter-spacing: .12em; text-anchor: middle; }
+      .node-role { fill: var(--soft); font-size: 5px; font-weight: 700; text-anchor: middle; }
+      .node-name { fill: var(--ink); font-size: 9px; font-weight: 600; text-anchor: middle; }
+      .node-sub, .node-tool { fill: var(--muted); font-size: 6.5px; text-anchor: middle; }
+      .node-tool { fill: var(--soft); }
+      .chip-text { fill: #fff; font-size: 5px; font-weight: 700; text-anchor: middle; }
+      .edge-muted { fill: none; stroke: var(--muted); stroke-width: 1; marker-end: url(#df-arrow-muted); }
+      .edge-trigger { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; marker-end: url(#df-arrow-muted); }
+      .edge-accent { fill: none; stroke: var(--accent); stroke-width: 1.5; marker-end: url(#df-arrow-accent); }
+      .edge-link { fill: none; stroke: var(--link); stroke-width: 1; marker-end: url(#df-arrow-link); }
+      .edge-label-bg { fill: var(--paper); }
+      .edge-label { fill: var(--accent); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 7px; font-weight: 600; text-anchor: middle; }
+      .legend-label { fill: var(--soft); font-size: 6.5px; font-weight: 600; letter-spacing: .1em; }
+      .legend-text { fill: var(--muted); font-size: 7px; }
+      @media (max-width: 640px) {
+        main { padding: 24px 14px 32px; }
+        .facts { grid-template-columns: 1fr; gap: 8px; }
+        .fact { min-height: 0; }
+      }
+      @media print {
+        main { max-width: none; padding: 12px; }
+        .diagram-wrap { overflow-x: visible; }
+        svg { min-width: 0; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="eyebrow">Quanly · Data flow</div>
+        <h1>Lãi, thanh toán và lịch góp</h1>
+        <p class="lede">Mỗi khoản nợ giữ cấu hình lãi riêng; API ghi nhận thay đổi vào sổ biến động, lịch Worker cộng lãi theo kỳ và giao diện hiển thị số dư cùng trạng thái đến hạn.</p>
+      </header>
+
+      <section class="facts" aria-label="Quy tắc chính">
+        <div class="fact"><strong>Lãi theo kỳ</strong><span>Đơn: trên gốc còn lại · Kép: trên gốc + lãi chưa trả</span></div>
+        <div class="fact"><strong>Idempotent</strong><span>Mỗi khoản chỉ cộng một lần cho mỗi ngày kỳ lãi</span></div>
+        <div class="fact"><strong>Lịch góp chỉ là kế hoạch</strong><span>Thanh toán do người dùng ghi nhận và có thể gắn với kỳ</span></div>
+      </section>
+
+      <div class="diagram-wrap">
+        <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 728 436" role="img" aria-labelledby="df-title df-desc">
+          <title id="df-title">Luồng lãi và trả nợ trong Quanly</title>
+          <desc id="df-desc">Bảy nút cho thấy người dùng nhập khoản nợ, giao diện gửi yêu cầu đã xác thực đến API, API và tác vụ hằng ngày cập nhật sổ D1, sau đó API trả số dư và lịch sử cho giao diện.</desc>
+          <defs>
+            <pattern id="df-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+              <circle cx="11" cy="11" r=".8" class="grid-dot" />
+            </pattern>
+            <marker id="df-arrow-muted" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M0 0 L8 4 L0 8 Z" fill="var(--muted)" />
+            </marker>
+            <marker id="df-arrow-accent" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)" />
+            </marker>
+            <marker id="df-arrow-link" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M0 0 L8 4 L0 8 Z" fill="var(--link)" />
+            </marker>
+          </defs>
+
+          <rect x="0" y="0" width="728" height="436" fill="var(--paper)" />
+          <rect x="0" y="36" width="728" height="320" fill="url(#df-dots)" />
+          <rect x="0" y="36" width="728" height="80" class="lane-a" />
+          <rect x="0" y="196" width="728" height="80" class="lane-a" />
+          <line x1="140" y1="36" x2="140" y2="356" class="label-rule" />
+          <line x1="0" y1="36" x2="728" y2="36" class="lane-rule" />
+          <line x1="0" y1="116" x2="728" y2="116" class="lane-rule" />
+          <line x1="0" y1="196" x2="728" y2="196" class="lane-rule" />
+          <line x1="0" y1="276" x2="728" y2="276" class="lane-rule" />
+          <line x1="0" y1="356" x2="728" y2="356" class="lane-rule" />
+
+          <g aria-label="Các bước">
+            <rect x="180" y="6" width="32" height="16" rx="8" class="step-chip" />
+            <text x="196" y="14" class="step-number" dominant-baseline="middle">01</text>
+            <text x="196" y="29" class="step-label">NHẬP</text>
+            <rect x="292" y="6" width="32" height="16" rx="8" class="step-chip" />
+            <text x="308" y="14" class="step-number" dominant-baseline="middle">02</text>
+            <text x="308" y="29" class="step-label">XÁC THỰC</text>
+            <rect x="404" y="6" width="32" height="16" rx="8" class="step-chip-focal" />
+            <text x="420" y="14" class="step-number step-number-focal" dominant-baseline="middle">03</text>
+            <text x="420" y="29" class="step-label step-label-focal">GHI SỔ</text>
+            <rect x="516" y="6" width="32" height="16" rx="8" class="step-chip" />
+            <text x="532" y="14" class="step-number" dominant-baseline="middle">04</text>
+            <text x="532" y="29" class="step-label">ĐỌC SỐ DƯ</text>
+            <rect x="628" y="6" width="32" height="16" rx="8" class="step-chip" />
+            <text x="644" y="14" class="step-number" dominant-baseline="middle">05</text>
+            <text x="644" y="29" class="step-label">HIỂN THỊ</text>
+          </g>
+
+          <g aria-label="Vai trò">
+            <text x="70" y="72" class="lane-name">NGƯỜI</text>
+            <text x="70" y="84" class="lane-name">DÙNG</text>
+            <text x="70" y="152" class="lane-name">WEB</text>
+            <text x="70" y="164" class="lane-name">APP</text>
+            <text x="70" y="232" class="lane-name">CLOUD</text>
+            <text x="70" y="244" class="lane-name">WORKER</text>
+            <text x="70" y="312" class="lane-name">D1</text>
+            <text x="70" y="324" class="lane-name">DATABASE</text>
+          </g>
+
+          <g aria-label="Luồng dữ liệu">
+            <path d="M196 108 L196 124" class="edge-muted" />
+            <path d="M246 166 L258 204" class="edge-accent" />
+            <rect x="246" y="180" width="24" height="11" rx="4" class="edge-label-bg" />
+            <text x="258" y="188" class="edge-label">req</text>
+            <path d="M358 252 L370 300" class="edge-muted" />
+            <path d="M420 268 L420 284" class="edge-muted" />
+            <path d="M470 300 L482 252" class="edge-muted" />
+            <path d="M582 236 L594 172" class="edge-link" />
+          </g>
+
+          <g aria-label="Người dùng nhập điều khoản">
+            <rect x="146" y="44" width="100" height="64" rx="8" class="node" />
+            <rect x="150" y="48" width="18" height="10" rx="3" fill="var(--paper-2)" />
+            <text x="159" y="53" class="node-role" dominant-baseline="middle">USR</text>
+            <text x="196" y="67" class="node-name">Điều khoản nợ</text>
+            <text x="196" y="79" class="node-sub">lãi · hạn · kỳ góp</text>
+            <text x="196" y="91" class="node-tool">người dùng</text>
+            <rect x="150" y="98" width="16" height="8" rx="3" fill="#6e6479" />
+            <text x="158" y="102" class="chip-text" dominant-baseline="middle">WB</text>
+            <rect x="226" y="98" width="16" height="8" rx="3" fill="#6e6479" />
+            <text x="234" y="102" class="chip-text" dominant-baseline="middle">WB</text>
+          </g>
+
+          <g aria-label="Giao diện Liquid Glass">
+            <rect x="146" y="124" width="100" height="64" rx="8" class="node" />
+            <rect x="150" y="128" width="18" height="10" rx="3" fill="var(--paper-2)" />
+            <text x="159" y="133" class="node-role" dominant-baseline="middle">APP</text>
+            <text x="196" y="147" class="node-name">Glass forms</text>
+            <text x="196" y="159" class="node-sub">khoản nợ · thanh toán</text>
+            <text x="196" y="171" class="node-tool">React</text>
+            <rect x="150" y="178" width="16" height="8" rx="3" fill="#6e6479" />
+            <text x="158" y="182" class="chip-text" dominant-baseline="middle">WB</text>
+            <rect x="226" y="178" width="16" height="8" rx="3" fill="#6e6479" />
+            <text x="234" y="182" class="chip-text" dominant-baseline="middle">WB</text>
+          </g>
+
+          <g aria-label="API kiểm tra và phân bổ">
+            <rect x="258" y="204" width="100" height="64" rx="8" class="node" />
+            <rect x="262" y="208" width="18" height="10" rx="3" fill="var(--paper-2)" />
+            <text x="271" y="213" class="node-role" dominant-baseline="middle">API</text>
+            <text x="308" y="227" class="node-name">Debt/payment API</text>
+            <text x="308" y="239" class="node-sub">validate · gốc/lãi</text>
+            <text x="308" y="251" class="node-tool">Hono Worker</text>
+            <rect x="262" y="258" width="16" height="8" rx="3" fill="#6e6479" />
+            <text x="270" y="262" class="chip-text" dominant-baseline="middle">WB</text>
+            <rect x="338" y="258" width="16" height="8" rx="3" fill="#5e7a9b" />
+            <text x="346" y="262" class="chip-text" dominant-baseline="middle">DB</text>
+          </g>
+
+          <g aria-label="Tác vụ hằng ngày">
+            <rect x="370" y="204" width="100" height="64" rx="8" class="node" />
+            <rect x="374" y="208" width="18" height="10" rx="3" fill="var(--paper-2)" />
+            <text x="383" y="213" class="node-role" dominant-baseline="middle">CRON</text>
+            <text x="420" y="227" class="node-name">Tác vụ hàng ngày</text>
+            <text x="420" y="239" class="node-sub">bù kỳ · chống trùng</text>
+            <text x="420" y="251" class="node-tool">Cloudflare</text>
+            <rect x="374" y="258" width="16" height="8" rx="3" fill="#5e7a9b" />
+            <text x="382" y="262" class="chip-text" dominant-baseline="middle">DB</text>
+            <rect x="450" y="258" width="16" height="8" rx="3" fill="#4a7c59" />
+            <text x="458" y="262" class="chip-text" dominant-baseline="middle">LS</text>
+          </g>
+
+          <g aria-label="Sổ biến động D1">
+            <rect x="370" y="284" width="100" height="64" rx="8" class="focal-node" />
+            <rect x="374" y="288" width="18" height="10" rx="3" fill="var(--accent)" />
+            <text x="383" y="293" class="node-role" fill="var(--paper)" dominant-baseline="middle">D1</text>
+            <text x="420" y="307" class="node-name">Sổ biến động</text>
+            <text x="420" y="319" class="node-sub">gốc · lãi · kỳ góp</text>
+            <text x="420" y="331" class="node-tool">Cloudflare D1</text>
+            <rect x="374" y="338" width="16" height="8" rx="3" fill="#5e7a9b" />
+            <text x="382" y="342" class="chip-text" dominant-baseline="middle">DB</text>
+            <rect x="450" y="338" width="16" height="8" rx="3" fill="#5e7a9b" />
+            <text x="458" y="342" class="chip-text" dominant-baseline="middle">DB</text>
+          </g>
+
+          <g aria-label="API đọc số dư và lịch sử">
+            <rect x="482" y="204" width="100" height="64" rx="8" class="node" />
+            <rect x="486" y="208" width="18" height="10" rx="3" fill="var(--paper-2)" />
+            <text x="495" y="213" class="node-role" dominant-baseline="middle">API</text>
+            <text x="532" y="227" class="node-name">Read model</text>
+            <text x="532" y="239" class="node-sub">số dư · timeline</text>
+            <text x="532" y="251" class="node-tool">Hono Worker</text>
+            <rect x="486" y="258" width="16" height="8" rx="3" fill="#5e7a9b" />
+            <text x="494" y="262" class="chip-text" dominant-baseline="middle">DB</text>
+            <rect x="562" y="258" width="16" height="8" rx="3" fill="#b8915a" />
+            <text x="570" y="262" class="chip-text" dominant-baseline="middle">TB</text>
+          </g>
+
+          <g aria-label="Giao diện số dư và lịch sử">
+            <rect x="594" y="124" width="100" height="64" rx="8" class="node" />
+            <rect x="598" y="128" width="18" height="10" rx="3" fill="var(--paper-2)" />
+            <text x="607" y="133" class="node-role" dominant-baseline="middle">APP</text>
+            <text x="644" y="147" class="node-name">Số dư &amp; lịch sử</text>
+            <text x="644" y="159" class="node-sub">lọc · trạng thái hạn</text>
+            <text x="644" y="171" class="node-tool">React</text>
+            <rect x="598" y="178" width="16" height="8" rx="3" fill="#b8915a" />
+            <text x="606" y="182" class="chip-text" dominant-baseline="middle">TB</text>
+            <rect x="674" y="178" width="16" height="8" rx="3" fill="#6e6479" />
+            <text x="682" y="182" class="chip-text" dominant-baseline="middle">WB</text>
+          </g>
+
+          <g aria-label="Chú giải" transform="translate(0 356)">
+            <text x="12" y="16" class="legend-label">STEPS</text>
+            <rect x="180" y="8" width="18" height="12" rx="6" class="step-chip" />
+            <text x="189" y="14" class="step-number" dominant-baseline="middle">01</text>
+            <text x="202" y="17" class="legend-text">Nhập / xác thực</text>
+            <rect x="298" y="8" width="18" height="12" rx="6" class="step-chip-focal" />
+            <text x="307" y="14" class="step-number step-number-focal" dominant-baseline="middle">03</text>
+            <text x="320" y="17" class="legend-text">Ghi sổ</text>
+            <text x="12" y="39" class="legend-label">DATA TYPE</text>
+            <rect x="180" y="30" width="16" height="8" rx="3" fill="#6e6479" />
+            <text x="188" y="34" class="chip-text" dominant-baseline="middle">WB</text>
+            <text x="200" y="38" class="legend-text">Web</text>
+            <rect x="236" y="30" width="16" height="8" rx="3" fill="#5e7a9b" />
+            <text x="244" y="34" class="chip-text" dominant-baseline="middle">DB</text>
+            <text x="256" y="38" class="legend-text">Database</text>
+            <rect x="312" y="30" width="16" height="8" rx="3" fill="#b8915a" />
+            <text x="320" y="34" class="chip-text" dominant-baseline="middle">TB</text>
+            <text x="332" y="38" class="legend-text">Read model</text>
+            <rect x="406" y="30" width="16" height="8" rx="3" fill="#4a7c59" />
+            <text x="414" y="34" class="chip-text" dominant-baseline="middle">LS</text>
+            <text x="426" y="38" class="legend-text">Event</text>
+            <text x="490" y="38" class="legend-text">Trái = input · phải = output</text>
+            <text x="12" y="61" class="legend-label">FLOW</text>
+            <path d="M180 58 L210 58" class="edge-muted" />
+            <text x="218" y="61" class="legend-text">handoff</text>
+            <path d="M286 58 L316 58" class="edge-accent" />
+            <text x="324" y="61" class="legend-text">focal request</text>
+            <path d="M414 58 L444 58" class="edge-link" />
+            <text x="452" y="61" class="legend-text">response</text>
+          </g>
+        </svg>
+      </div>
+      <p class="note">Làm tròn lãi đến 1 VND mỗi kỳ · kỳ đầu không tính lẻ · đổi lãi suất chỉ ảnh hưởng kỳ tương lai · trả góp không tự chuyển tiền.</p>
+    </main>
+  </body>
+</html>

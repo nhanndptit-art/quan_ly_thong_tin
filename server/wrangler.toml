@@ -8,6 +8,9 @@ database_name = "quanly-db"
 database_id = "16a9cafd-a98c-40e4-9ca7-806cd8763488"
 migrations_dir = "migrations"
 
+[triggers]
+crons = ["0 17 * * *"]
+
 [vars]
 APP_ENV = "production"
 CORS_ORIGIN = "https://quan-ly-thong-tin-test.vercel.app,https://quan-ly-thong-tin-test-4nf9wrzqp-nhanndptit-art.vercel.app,http://localhost:5173"
