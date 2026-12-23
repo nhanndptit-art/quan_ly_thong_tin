@@ -34,7 +34,14 @@ async function requireUser(c: AppContext) {
 }
 
 app.use('/api/*', (c, next) => cors({
-  origin: c.env.CORS_ORIGIN ?? 'http://localhost:5173',
+  origin: (requestOrigin) => {
+    const allowedOrigins = (c.env.CORS_ORIGIN ?? 'http://localhost:5173')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+    const isQuanlyVercelPreview = requestOrigin.startsWith('https://quan-ly-thong-tin-') && requestOrigin.endsWith('.vercel.app')
+    return allowedOrigins.includes(requestOrigin) || isQuanlyVercelPreview ? requestOrigin : undefined
+  },
   allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization'],
   credentials: true,
