@@ -1,17 +1,30 @@
 import type { ApiResponse, Contact, Debt, HistoryItem, Summary, User } from '@/types'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8787'
+const AUTH_TOKEN_KEY = 'quanly_auth_token'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, credentials: 'include', headers: { 'Content-Type': 'application/json', ...init?.headers } })
+  const headers = new Headers(init?.headers)
+  headers.set('Content-Type', 'application/json')
+  const token = localStorage.getItem(AUTH_TOKEN_KEY)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, credentials: 'include', headers })
   const payload = await response.json() as ApiResponse<T>
   if (!response.ok) throw new Error(payload.error?.message ?? 'Không thể kết nối máy chủ')
   return payload.data
 }
 
 export const api = {
-  login: (email: string, password: string) => request<{ user: User }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  login: async (email: string, password: string) => {
+    const result = await request<{ user: User; token: string }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+    localStorage.setItem(AUTH_TOKEN_KEY, result.token)
+    return { user: result.user }
+  },
+  logout: async () => {
+    const result = await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' })
+    localStorage.removeItem(AUTH_TOKEN_KEY)
+    return result
+  },
   me: () => request<User>('/api/me'), summary: () => request<Summary>('/api/summary'), contacts: () => request<Contact[]>('/api/contacts'),
   createContact: (input: Pick<Contact, 'name' | 'phone' | 'email' | 'note'>) => request<{ id: string }>('/api/contacts', { method: 'POST', body: JSON.stringify(input) }),
   debts: () => request<Debt[]>('/api/debts'), history: () => request<HistoryItem[]>('/api/history'),

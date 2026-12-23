@@ -19,7 +19,8 @@ async function readJson<T>(c: AppContext) {
 }
 
 async function requestUserId(c: AppContext) {
-  const rawToken = getCookie(c, 'quanly_session') ?? c.req.header('Authorization')?.replace('Bearer ', '')
+  const bearerToken = c.req.header('Authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
+  const rawToken = bearerToken ?? getCookie(c, 'quanly_session')
   if (!rawToken) return null
   const row = await c.env.DB.prepare(
     "SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > datetime('now')",
@@ -61,11 +62,12 @@ app.post('/api/auth/login', async (c) => {
   await c.env.DB.prepare('INSERT INTO sessions (id, token_hash, user_id, expires_at) VALUES (?, ?, ?, ?)')
     .bind(crypto.randomUUID(), await sha256(token), user.id, expiresAt).run()
   setCookie(c, 'quanly_session', token, { httpOnly: true, sameSite: 'Lax', secure: c.env.APP_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 30 })
-  return c.json({ data: { user } })
+  return c.json({ data: { user, token } })
 })
 
 app.post('/api/auth/logout', async (c) => {
-  const token = getCookie(c, 'quanly_session')
+  const bearerToken = c.req.header('Authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
+  const token = bearerToken ?? getCookie(c, 'quanly_session')
   if (token) await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run()
   deleteCookie(c, 'quanly_session', { path: '/' })
   return c.json({ data: { ok: true } })
