@@ -26,9 +26,8 @@ Trả thông tin usr đang đăng nhập.
 
 Trả tổng cần thu, tổng cần trả, tổng kết ròng và số lượng khoản nợ.
 
-### `GET /api/contacts`, `POST /api/contacts`
-
-Đọc và thêm danh bạ của usr hiện tại.
+### `GET /api/contacts`, `POST /api/contacts`, `PATCH /api/contacts/:id`
+Đọc, thêm và cập nhật thông tin danh bạ của usr hiện tại. `PATCH` chỉ tác động tới danh bạ thuộc tài khoản đang đăng nhập và hỗ trợ cập nhật từng phần; `name` không được để trống nếu truyền, còn `phone`, `email` và `note` có thể được đặt về `null` hoặc chuỗi rỗng để xóa giá trị.
 
 ### `GET /api/debts`, `POST /api/debts`, `PATCH /api/debts/:id`
 

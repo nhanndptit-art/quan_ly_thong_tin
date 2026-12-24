@@ -18,7 +18,7 @@ Client bắt buộc:
 - Đăng nhập bằng email + mật khẩu.
 - Hiển thị tên usr hiện tại.
 - Dashboard: cần thu, cần trả, tổng kết ròng, số khoản nợ và khoản cần xử lý.
-- CRUD thêm danh bạ.
+- Thêm, xem và chỉnh sửa danh bạ.
 - Thêm khoản nợ theo hai chiều, số tiền VND, hạn thanh toán và ghi chú.
 - Ghi nhận nhiều lần thanh toán và hiển thị thanh tiến độ.
 - Trang lịch sử thanh toán.

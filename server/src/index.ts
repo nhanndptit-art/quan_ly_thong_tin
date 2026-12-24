@@ -344,6 +344,54 @@ app.post('/api/contacts', async (c) => {
   return c.json({ data: { id } }, 201)
 })
 
+app.patch('/api/contacts/:id', async (c) => {
+  const { userId, response } = await requireUser(c)
+  if (!userId) return response as Response
+
+  const body = await readJson<Record<string, unknown>>(c)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json({ error: { code: 'INVALID_INPUT', message: 'Thông tin danh bạ không hợp lệ' } }, 400)
+  }
+  const fields = ['name', 'phone', 'email', 'note'] as const
+  if (!fields.some((field) => Object.hasOwn(body, field))) {
+    return c.json({ error: { code: 'INVALID_INPUT', message: 'Cần ít nhất một thông tin để cập nhật' } }, 400)
+  }
+
+  const contact = await c.env.DB.prepare(
+    'SELECT id, name, phone, email, note FROM contacts WHERE id = ? AND owner_user_id = ?',
+  ).bind(c.req.param('id'), userId).first<{ id: string; name: string; phone: string | null; email: string | null; note: string | null }>()
+  if (!contact) return c.json({ error: { code: 'CONTACT_NOT_FOUND', message: 'Không tìm thấy danh bạ' } }, 404)
+
+  const name = body.name === undefined ? contact.name : typeof body.name === 'string' ? body.name.trim() : ''
+  const normalizeOptionalText = (value: unknown, current: string | null) => {
+    if (value === undefined) return current
+    if (value === null) return null
+    return typeof value === 'string' ? value.trim() || null : undefined
+  }
+  const phone = normalizeOptionalText(body.phone, contact.phone)
+  const email = normalizeOptionalText(body.email, contact.email)
+  const note = normalizeOptionalText(body.note, contact.note)
+  if (
+    !name
+    || (body.phone !== undefined && phone === undefined)
+    || (body.email !== undefined && email === undefined)
+    || (body.note !== undefined && note === undefined)
+  ) {
+    return c.json({ error: { code: 'INVALID_INPUT', message: 'Tên danh bạ là bắt buộc; điện thoại, email và ghi chú phải là văn bản' } }, 400)
+  }
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    return c.json({ error: { code: 'INVALID_INPUT', message: 'Email không hợp lệ' } }, 400)
+  }
+
+  const result = await c.env.DB.prepare(`
+    UPDATE contacts
+    SET name = ?, phone = ?, email = ?, note = ?, updated_at = datetime('now')
+    WHERE id = ? AND owner_user_id = ?
+  `).bind(name, phone, email, note, contact.id, userId).run()
+  if (!result.meta.changes) return c.json({ error: { code: 'CONTACT_NOT_FOUND', message: 'Không tìm thấy danh bạ' } }, 404)
+  return c.json({ data: { ok: true } })
+})
+
 app.get('/api/debts', async (c) => {
   const { userId, response } = await requireUser(c)
   if (!userId) return response as Response

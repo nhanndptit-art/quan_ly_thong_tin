@@ -13,7 +13,8 @@ import type { Contact, Debt, DebtDirection, HistoryItem, Installment, InterestCy
 setGlassTempo('quick')
 
 type Page = 'dashboard' | 'contacts' | 'debts' | 'history'
-type Modal = 'contact' | 'debt' | 'payment' | 'edit-debt' | null
+type Modal = 'contact' | 'edit-contact' | 'debt' | 'payment' | 'edit-debt' | null
+type ContactInput = Pick<Contact, 'name' | 'phone' | 'email' | 'note'>
 type DebtInput = {
   contact_id: string
   direction: DebtDirection
@@ -222,6 +223,7 @@ function App() {
   const [debts, setDebts] = useState<Debt[]>([])
   const [history, setHistory] = useState<HistoryItem[]>([])
   const [modal, setModal] = useState<Modal>(null)
+  const [selectedContact, setSelectedContact] = useState<Contact | null>(null)
   const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null)
   const [installments, setInstallments] = useState<Installment[]>([])
   const [query, setQuery] = useState('')
@@ -273,6 +275,7 @@ function App() {
     setHistory([])
     setPage('dashboard')
     setModal(null)
+    setSelectedContact(null)
     setSelectedDebt(null)
     setInstallments([])
     setQuery('')
@@ -289,20 +292,18 @@ function App() {
     }} />
   }
 
-  const createContact = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
+  const saveContact = async (input: ContactInput) => {
     try {
-      await api.createContact({
-        name: String(form.get('name')),
-        phone: String(form.get('phone') || ''),
-        email: String(form.get('email') || ''),
-        note: String(form.get('note') || ''),
-      })
+      if (modal === 'edit-contact' && selectedContact) {
+        await api.updateContact(selectedContact.id, input)
+      } else {
+        await api.createContact(input)
+      }
       setModal(null)
+      setSelectedContact(null)
       await reload()
     } catch (error) {
-      toast.error('Không thể lưu danh bạ', { description: error instanceof Error ? error.message : 'Lỗi máy chủ' })
+      toast.error(modal === 'edit-contact' ? 'Không thể cập nhật danh bạ' : 'Không thể lưu danh bạ', { description: error instanceof Error ? error.message : 'Lỗi máy chủ' })
     }
   }
 
@@ -344,6 +345,7 @@ function App() {
 
   const closeModal = () => {
     setModal(null)
+    setSelectedContact(null)
     setSelectedDebt(null)
     setInstallments([])
   }
@@ -408,7 +410,15 @@ function App() {
         </div>
 
         {page === 'dashboard' && <Dashboard summary={summary} debts={debts} onPay={(debt) => void openPayment(debt)} onEdit={(debt) => { setSelectedDebt(debt); setModal('edit-debt') }} />}
-        {page === 'contacts' && <Contacts contacts={contacts} query={query} setQuery={setQuery} onAdd={() => setModal('contact')} />}
+        {page === 'contacts' && (
+          <Contacts
+            contacts={contacts}
+            query={query}
+            setQuery={setQuery}
+            onAdd={() => setModal('contact')}
+            onEdit={(contact) => { setSelectedContact(contact); setModal('edit-contact') }}
+          />
+        )}
         {page === 'debts' && (
           <DebtList
             debts={filteredDebts}
@@ -425,15 +435,13 @@ function App() {
 
       <footer className="border-t border-[var(--border-hairline)] py-4 text-center text-xs text-[var(--text-muted)]">Quanly · Xdev · ver-{APP_VERSION.slice(1)}</footer>
 
-      {modal === 'contact' && (
-        <ModalShell title="Thêm người vào danh bạ" onClose={closeModal}>
-          <form className="space-y-3" onSubmit={(event) => void createContact(event)}>
-            <label className="block text-sm">Tên<input name="name" className={inputClass} required /></label>
-            <label className="block text-sm">Điện thoại<input name="phone" className={inputClass} /></label>
-            <label className="block text-sm">Email<input name="email" type="email" className={inputClass} /></label>
-            <label className="block text-sm">Ghi chú<textarea name="note" className={inputClass} rows={2} /></label>
-            <GlassButton type="submit" className="mt-2 w-full justify-center">Lưu danh bạ</GlassButton>
-          </form>
+      {(modal === 'contact' || (modal === 'edit-contact' && selectedContact)) && (
+        <ModalShell title={modal === 'contact' ? 'Thêm người vào danh bạ' : 'Chỉnh sửa danh bạ'} onClose={closeModal}>
+          <ContactForm
+            key={modal === 'edit-contact' ? selectedContact?.id : 'new-contact'}
+            contact={modal === 'edit-contact' ? selectedContact ?? undefined : undefined}
+            onSubmit={saveContact}
+          />
         </ModalShell>
       )}
 
@@ -457,6 +465,38 @@ function App() {
 
       <GlassToaster title="Thông báo" />
     </div>
+  )
+}
+
+function ContactForm({ contact, onSubmit }: { contact?: Contact; onSubmit: (input: ContactInput) => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setBusy(true)
+    try {
+      await onSubmit({
+        name: String(form.get('name') ?? '').trim(),
+        phone: String(form.get('phone') ?? '').trim() || null,
+        email: String(form.get('email') ?? '').trim() || null,
+        note: String(form.get('note') ?? '').trim() || null,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="space-y-3" onSubmit={(event) => void submit(event)}>
+      <label className="block text-sm">Tên<input name="name" className={inputClass} defaultValue={contact?.name ?? ''} required /></label>
+      <label className="block text-sm">Điện thoại<input name="phone" type="tel" className={inputClass} defaultValue={contact?.phone ?? ''} /></label>
+      <label className="block text-sm">Email<input name="email" type="email" className={inputClass} defaultValue={contact?.email ?? ''} /></label>
+      <label className="block text-sm">Ghi chú<textarea name="note" className={inputClass} rows={2} defaultValue={contact?.note ?? ''} /></label>
+      <GlassButton type="submit" className="mt-2 w-full justify-center" disabled={busy}>
+        {busy ? 'Đang lưu…' : contact ? 'Lưu thay đổi' : 'Lưu danh bạ'}
+      </GlassButton>
+    </form>
   )
 }
 
@@ -713,7 +753,13 @@ function Metric({ icon, label, value, tone }: { icon: typeof Wallet01Icon; label
   )
 }
 
-function Contacts({ contacts, query, setQuery, onAdd }: { contacts: Contact[]; query: string; setQuery: (value: string) => void; onAdd: () => void }) {
+function Contacts({ contacts, query, setQuery, onAdd, onEdit }: {
+  contacts: Contact[]
+  query: string
+  setQuery: (value: string) => void
+  onAdd: () => void
+  onEdit: (contact: Contact) => void
+}) {
   const filtered = contacts.filter((contact) => `${contact.name} ${contact.email ?? ''} ${contact.phone ?? ''}`.toLowerCase().includes(query.toLowerCase()))
   return (
     <div className="view-enter">
@@ -722,9 +768,16 @@ function Contacts({ contacts, query, setQuery, onAdd }: { contacts: Contact[]; q
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((contact) => (
             <article key={contact.id} className="interactive-row rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-              <div className="flex gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]"><HugeiconsIcon icon={UserGroupIcon} className="size-5" /></span>
-                <div><h2 className="font-semibold">{contact.name}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{contact.phone || contact.email || 'Chưa có liên hệ'}</p><p className="mt-2 text-xs text-[var(--text-muted)]">{contact.note || 'Chưa có ghi chú'}</p></div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]"><HugeiconsIcon icon={UserGroupIcon} className="size-5" /></span>
+                  <div className="min-w-0">
+                    <h2 className="break-words font-semibold">{contact.name}</h2>
+                    <p className="mt-1 break-words text-sm text-[var(--text-secondary)]">{contact.phone || contact.email || 'Chưa có liên hệ'}</p>
+                    <p className="mt-2 break-words text-xs text-[var(--text-muted)]">{contact.note || 'Chưa có ghi chú'}</p>
+                  </div>
+                </div>
+                <GlassButton size="sm" className="shrink-0" onClick={() => onEdit(contact)}>Chỉnh sửa</GlassButton>
               </div>
             </article>
           ))}

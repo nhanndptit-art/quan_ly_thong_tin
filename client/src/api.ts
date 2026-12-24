@@ -32,6 +32,7 @@ export const api = {
   },
   me: () => request<User>('/api/me'), summary: () => request<Summary>('/api/summary'), contacts: () => request<Contact[]>('/api/contacts'),
   createContact: (input: Pick<Contact, 'name' | 'phone' | 'email' | 'note'>) => request<{ id: string }>('/api/contacts', { method: 'POST', body: JSON.stringify(input) }),
+  updateContact: (id: string, input: Pick<Contact, 'name' | 'phone' | 'email' | 'note'>) => request<{ ok: boolean }>(`/api/contacts/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
   debts: () => request<Debt[]>('/api/debts'), history: () => request<HistoryItem[]>('/api/history'),
   installments: (id: string) => request<Installment[]>(`/api/debts/${id}/installments`),
   createDebt: (input: {
